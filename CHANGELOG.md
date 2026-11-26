@@ -8,6 +8,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) for stru
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-11-27
+
+This maintenance release includes the changes already merged since v0.5.0. It does not deploy the hosted service.
+
+### Fixed
+
+- Harden agent Skill bootstrap and interrupted-install recovery: reject redirected cache paths, verify the cached interpreter and installation destinations, isolate pip configuration, and stop on failed rebuilds or installs. Reuse a healthy cache without requiring a separate Python command on PATH.
+- Require exactly one URL for opt-in audio preview, matching the full-audio limits. Reject invalid preview batches with a machine-readable CLI usage error before opening the inbox.
+- Align the core self-check with the installed package and locked MCP dependencies.
+
+### Added since v0.5.0
+
+- Link-reader Skill with evidence-coverage checks, plus Claude Code, Codex and Cursor plugin distribution metadata and marketplace entries.
+- Opt-in hosted daily usage aggregates, with a 90-calendar-day retention boundary; no raw URLs, content or request identifiers are persisted by this aggregate feature. No new hosted deployment or enablement is implied by this release.
+- Document data and network access, plugin installation, and the public funding manifest.
+
+### Verification and limits
+
+- The safety changes were tested on macOS and in the repository's Python 3.10/3.11 Linux CI. NixOS system-tool lookup was tested with a synthetic fixture, not a real NixOS host.
+- Existing published v0.5.0 artifacts remain unchanged. The separate release-request update on the default branch pins the Skill and remote MCP launcher to the verified v0.5.1 source commit.
+
+
 ## [0.5.0] - 2026-10-14
 
 ### Added
