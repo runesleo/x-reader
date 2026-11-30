@@ -532,17 +532,114 @@ class AgentSkillContractTest(unittest.TestCase):
             self.assertIn(required, text, msg=f"missing {required}")
 
     def test_skill_bootstrap_installs_exactly_the_requested_release(self):
-        # The pin moves only together with .github/release-request, so a fresh
-        # `npx skills add` always installs the commit tagged for the newest release.
+        # The two install pins move with the request. The distribution tag
+        # includes these pins and differs from the immutable runtime commit.
         skill = (ROOT / "skills/x-reader/SKILL.md").read_text(encoding="utf-8")
         request = dict(
             line.split("=", 1)
             for line in (ROOT / ".github/release-request").read_text(encoding="utf-8").splitlines()
             if "=" in line
         )
-        pinned = re.search(r'XR_CLI_COMMIT="([0-9a-f]{40})"', skill).group(1)
-        self.assertEqual(pinned, request["TARGET_SHA"])
+        pins = re.findall(r'(?m)^XR_CLI_COMMIT="([0-9a-f]{40})"$', skill)
+        self.assertEqual(pins, [request["TARGET_SHA"]])
+        pinned = pins[0]
         self.assertRegex(request["VERSION"], r"^v\d+\.\d+\.\d+$")
+        import json
+        launcher = json.loads((ROOT / "mcp.json").read_text())["mcpServers"]["x-reader"]
+        self.assertEqual(launcher["args"], [
+            "--from", "x-reader[mcp] @ git+https://github.com/runesleo/x-reader@" + pinned,
+            "x-reader-mcp",
+        ])
+
+
+    def test_release_validation_is_read_only_and_precedes_publish(self):
+        workflow = (ROOT / ".github/workflows/publish-requested-release.yml").read_text()
+        verify, publish = workflow.split("\n  publish:\n", 1)
+        self.assertIn("\npermissions:\n  contents: read\n", verify)
+        self.assertIn("\n  verify:\n", verify)
+        self.assertNotIn("GH_TOKEN:", verify)
+        self.assertNotIn("contents: write", verify)
+        self.assertIn("Verify public owner/repo skill install", verify)
+        self.assertIn('grep -Fxq "XR_CLI_COMMIT=\\"$TARGET_SHA\\""', verify)
+        self.assertIn("\n    needs: verify\n", "\n" + publish)
+        self.assertIn("\n      contents: write\n", publish)
+        self.assertEqual(workflow.count("persist-credentials: false"), 2)
+        self.assertIn('test "$actual_ref" = "$expected_ref"', publish)
+        self.assertIn('test "$actual_release" = "$expected_release"', publish)
+
+    def test_release_snapshot_guard_offline(self):
+        """Exercise only the read-only Python guard; never run the publishing shell."""
+        import contextlib
+        import io
+        import json
+        import textwrap
+        from unittest.mock import patch
+
+        workflow = (ROOT / ".github/workflows/publish-requested-release.yml").read_text()
+        block = re.search(r"(?ms)^          python3 - <<'PY'\n(.*?)^          PY$", workflow)
+        self.assertIsNotNone(block)
+        guard = compile(textwrap.dedent(block.group(1)), "<release snapshot guard>", "exec")
+        runtime, distribution = "a" * 40, "b" * 40
+        scenarios = (
+            ("valid", None),
+            ("checkout", "checkout differs from push event"),
+            ("dirty", "dirty checkout"),
+            ("ancestry", "runtime must be an ancestor"),
+            ("scope", "outside release files"),
+            ("version", "runtime package version differs"),
+            ("skill", "Skill pin differs"),
+            ("duplicate", "Skill pin differs"),
+            ("mcp", "remote MCP pin differs"),
+            ("launcher", "remote MCP pin differs"),
+        )
+        for scenario, expected in scenarios:
+            with self.subTest(scenario=scenario):
+                pin = "c" * 40 if scenario == "skill" else runtime
+                skill = f'XR_CLI_COMMIT="{pin}"\n'
+                if scenario == "duplicate":
+                    skill += f'XR_CLI_COMMIT="{runtime}"\n'
+                mcp_pin = "c" * 40 if scenario == "mcp" else runtime
+                files = {
+                    ".github/release-request": f"VERSION=v0.5.1\nTARGET_SHA={runtime}\nTITLE=Fixture\n",
+                    "skills/x-reader/SKILL.md": skill,
+                    "mcp.json": json.dumps({"mcpServers": {"x-reader": {
+                        "command": "other" if scenario == "launcher" else "uvx",
+                        "args": ["--from", "x-reader[mcp] @ git+https://github.com/runesleo/x-reader@" + mcp_pin,
+                                 "x-reader-mcp"],
+                    }}}),
+                }
+
+                def read_fixture(path, *args, **kwargs):
+                    return files[str(path)]
+
+                def git_read(args, **kwargs):
+                    self.assertEqual(args[0], "git")
+                    if args[1:] == ["rev-parse", "HEAD"]:
+                        return ("c" * 40 if scenario == "checkout" else distribution) + "\n"
+                    if args[1:] == ["status", "--porcelain", "--untracked-files=no"]:
+                        return " M tracked.txt\n" if scenario == "dirty" else ""
+                    if args[1:] == ["diff", "--name-only", runtime, distribution]:
+                        return "src/extra.py\n" if scenario == "scope" else "mcp.json\n"
+                    if args[1:] == ["show", runtime + ":pyproject.toml"]:
+                        return 'version = "0.5.0"\n' if scenario == "version" else 'version = "0.5.1"\n'
+                    self.fail(f"Unexpected subprocess: {args}")
+
+                def git_ancestry(args, **kwargs):
+                    self.assertEqual(args, ["git", "merge-base", "--is-ancestor", runtime, distribution])
+                    return subprocess.CompletedProcess(args, 1 if scenario == "ancestry" else 0)
+
+                with (
+                    patch.object(Path, "read_text", read_fixture),
+                    patch.object(subprocess, "check_output", side_effect=git_read),
+                    patch.object(subprocess, "run", side_effect=git_ancestry),
+                    patch.dict(os.environ, {"GITHUB_SHA": distribution}),
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    if expected is None:
+                        exec(guard, {})
+                    else:
+                        with self.assertRaisesRegex(SystemExit, expected):
+                            exec(guard, {})
 
 
 if __name__ == "__main__":

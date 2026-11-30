@@ -8,13 +8,20 @@ on:
       - ".github/workflows/publish-requested-release.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  publish:
+  verify:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.request.outputs.version }}
+      target: ${{ steps.request.outputs.target }}
+      title: ${{ steps.request.outputs.title }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Read release request
         id: request
@@ -33,8 +40,8 @@ jobs:
             echo "Invalid TARGET_SHA: $target" >&2
             exit 1
           fi
-          if [[ -z "$title" ]]; then
-            echo "TITLE is required" >&2
+          if [[ -z "$title" || "$title" == *$'\n'* ]]; then
+            echo "Exactly one nonempty TITLE is required" >&2
             exit 1
           fi
 
@@ -42,37 +49,108 @@ jobs:
           echo "target=$target" >> "$GITHUB_OUTPUT"
           echo "title=$title" >> "$GITHUB_OUTPUT"
 
-      - name: Verify skill bootstrap is pinned to this release
+      - name: Verify runtime pin and tagged distribution snapshot
         shell: bash
         run: |
           python3 - <<'PY'
+          import json
+          import os
           import re
+          import subprocess
           from pathlib import Path
+
+          def require(condition, message):
+              if not condition:
+                  raise SystemExit("Release blocked: " + message)
+
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
 
           request = dict(
               row.split("=", 1)
               for row in Path(".github/release-request").read_text().splitlines()
               if "=" in row
           )
+          version = request["VERSION"].removeprefix("v")
+          runtime = request["TARGET_SHA"]
+          distribution = os.environ["GITHUB_SHA"]
+          require(re.fullmatch(r"[0-9a-f]{40}", runtime), "invalid runtime SHA")
+          require(re.fullmatch(r"[0-9a-f]{40}", distribution), "invalid distribution SHA")
+          require(git("rev-parse", "HEAD") == distribution, "checkout differs from push event")
+          require(not git("status", "--porcelain", "--untracked-files=no"), "dirty checkout")
+          require(subprocess.run(["git", "merge-base", "--is-ancestor", runtime, distribution]).returncode == 0,
+                  "runtime must be an ancestor of the distribution commit")
+          # Only the installer/release contract may differ from the runtime.
+          allowed = {
+              ".github/release-request",
+              ".github/workflows/publish-requested-release.yml",
+              "skills/x-reader/SKILL.md",
+              "mcp.json",
+              "tests/test_skill_contract.py",
+          }
+          changed = set(git("diff", "--name-only", runtime, distribution).splitlines())
+          require(changed <= allowed, "runtime and distribution differ outside release files")
+          project = git("show", runtime + ":pyproject.toml")
+          require(re.search(r'(?m)^version\s*=\s*"' + re.escape(version) + r'"\s*$', project),
+                  "runtime package version differs from request")
           skill = Path("skills/x-reader/SKILL.md").read_text()
-          match = re.search(r'XR_CLI_COMMIT="([0-9a-f]{40})"', skill)
-          if match is None or match.group(1) != request.get("TARGET_SHA"):
-              raise SystemExit("Release blocked: Skill bootstrap commit differs from TARGET_SHA")
-          print("Verified immutable Skill commit:", match.group(1))
+          pins = re.findall(r'(?m)^XR_CLI_COMMIT="([0-9a-f]{40})"$', skill)
+          require(pins == [runtime], "Skill pin differs from runtime")
+          mcp = json.loads(Path("mcp.json").read_text())["mcpServers"]["x-reader"]
+          require(mcp["command"] == "uvx" and mcp["args"] == ["--from", "x-reader[mcp] @ git+https://github.com/runesleo/x-reader@" + runtime,
+                                  "x-reader-mcp"], "remote MCP pin differs from runtime")
+          print("Verified runtime:", runtime, "distribution:", distribution)
           PY
 
-      - name: Publish GitHub release if missing
+      - name: Verify public owner/repo skill install
         env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.request.outputs.version }}
           TARGET_SHA: ${{ steps.request.outputs.target }}
-          TITLE: ${{ steps.request.outputs.title }}
         shell: bash
         run: |
           set -euo pipefail
-          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $VERSION already exists; nothing to do."
+          smoke_dir="$(mktemp -d)"
+          cd "$smoke_dir"
+          npx -y skills add runesleo/x-reader --skill x-reader -a codex -y --copy
+          test -f .agents/skills/x-reader/SKILL.md
+          grep -q '^name: x-reader$' .agents/skills/x-reader/SKILL.md
+          grep -Fxq "XR_CLI_COMMIT=\"$TARGET_SHA\"" .agents/skills/x-reader/SKILL.md
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Publish or verify exact GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          TITLE: ${{ needs.verify.outputs.title }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          expected_ref="$GITHUB_SHA"$'\t'"refs/tags/$VERSION"
+          expected_release="$VERSION"$'\tfalse\tfalse'
+          # An API failure is not evidence that a release is absent.
+          releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | [.tag_name, .draft, .prerelease] | @tsv')"
+          existing="$(printf '%s\n' "$releases" | awk -F '\t' -v version="$VERSION" '$1 == version {print}')"
+          remote_ref="$(git ls-remote --refs origin "refs/tags/$VERSION")"
+          if [[ -n "$existing" ]]; then
+            if [[ "$existing" != "$expected_release" || "$remote_ref" != "$expected_ref" ]]; then
+              echo "Existing release is not the verified distribution snapshot; reconcile manually." >&2
+              exit 1
+            fi
+            echo "Exact release already exists; nothing to do."
           else
+            if [[ -n "$remote_ref" ]]; then
+              echo "Tag already exists without a confirmed Release; reconcile before retrying." >&2
+              exit 1
+            fi
             changelog_version="${VERSION#v}"
             notes_file="$RUNNER_TEMP/release-notes.md"
             awk -v version="$changelog_version" '
@@ -89,17 +167,11 @@ jobs:
 
             gh release create "$VERSION" \
               --repo "$GITHUB_REPOSITORY" \
-              --target "$TARGET_SHA" \
+              --target "$GITHUB_SHA" \
               --title "$TITLE" \
               --notes-file "$notes_file"
           fi
-
-      - name: Verify public owner/repo skill install
-        shell: bash
-        run: |
-          set -euo pipefail
-          smoke_dir="$(mktemp -d)"
-          cd "$smoke_dir"
-          npx -y skills add runesleo/x-reader --skill x-reader -a codex -y --copy
-          test -f .agents/skills/x-reader/SKILL.md
-          grep -q '^name: x-reader$' .agents/skills/x-reader/SKILL.md
+          actual_ref="$(git ls-remote --refs origin "refs/tags/$VERSION")"
+          actual_release="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$VERSION" --jq '[.tag_name, .draft, .prerelease] | @tsv')"
+          test "$actual_ref" = "$expected_ref"
+          test "$actual_release" = "$expected_release"
