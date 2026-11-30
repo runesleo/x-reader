@@ -559,12 +559,19 @@ class AgentSkillContractTest(unittest.TestCase):
         self.assertIn("\n  verify:\n", verify)
         self.assertNotIn("GH_TOKEN:", verify)
         self.assertNotIn("contents: write", verify)
-        self.assertIn("Verify public owner/repo skill install", verify)
+        self.assertIn("Verify exact checkout skill install", verify)
+        self.assertIn('skills add "$GITHUB_WORKSPACE" --skill x-reader', verify)
+        self.assertIn('cmp "$GITHUB_WORKSPACE/skills/x-reader/SKILL.md"', verify)
+        trigger = verify.split("\npermissions:", 1)[0]
+        self.assertIn('- ".github/release-request"', trigger)
+        self.assertNotIn('- ".github/workflows/publish-requested-release.yml"', trigger)
         self.assertIn('grep -Fxq "XR_CLI_COMMIT=\\"$TARGET_SHA\\""', verify)
         self.assertIn("\n    needs: verify\n", "\n" + publish)
         self.assertIn("\n      contents: write\n", publish)
         self.assertEqual(workflow.count("persist-credentials: false"), 2)
-        self.assertIn('test "$actual_ref" = "$expected_ref"', publish)
+        self.assertIn('test "$actual_target" = "$expected_target"', publish)
+        self.assertIn('remote_target="$(tag_target)"', publish)
+        self.assertIn('actual_target="$(tag_target)"', publish)
         self.assertIn('test "$actual_release" = "$expected_release"', publish)
 
     def test_release_snapshot_guard_offline(self):
@@ -640,6 +647,41 @@ class AgentSkillContractTest(unittest.TestCase):
                     else:
                         with self.assertRaisesRegex(SystemExit, expected):
                             exec(guard, {})
+
+
+    def test_release_tag_resolution_offline(self):
+        """Check just the read-only tag parser using fake ls-remote output."""
+        import textwrap
+
+        workflow = (ROOT / ".github/workflows/publish-requested-release.yml").read_text()
+        block = re.search(r"(?ms)^          tag_target\(\) \{\n.*?^          \}$", workflow)
+        self.assertIsNotNone(block)
+        parser = textwrap.dedent(block.group(0))
+        ref = "refs/tags/v0.5.1"
+        commit, tag_object = "a" * 40, "b" * 40
+        scenarios = (
+            ("absent", "", 0, ""),
+            ("lightweight", f"{commit}\t{ref}\n", 0, commit),
+            ("annotated", f"{tag_object}\t{ref}\n{commit}\t{ref}^{{}}\n", 0, commit),
+            ("peeled only", f"{commit}\t{ref}^{{}}\n", 1, ""),
+            ("duplicate", f"{commit}\t{ref}\n{tag_object}\t{ref}\n", 1, ""),
+            ("unexpected", f"{commit}\trefs/tags/other\n", 1, ""),
+            ("lookup failed", "", 2, ""),
+        )
+        shell = "set -euo pipefail\nVERSION=v0.5.1\n"
+        shell += 'git() { printf "%s" "$FAKE_REFS"; return "$FAKE_STATUS"; }\n'
+        shell += parser + "\ntag_target\n"
+        for name, listing, status, expected in scenarios:
+            with self.subTest(name=name):
+                env = dict(os.environ, FAKE_REFS=listing,
+                           FAKE_STATUS="2" if name == "lookup failed" else "0")
+                proc = subprocess.run(["bash", "-s"], input=shell, text=True,
+                                      capture_output=True, env=env, check=False)
+                if status:
+                    self.assertNotEqual(proc.returncode, 0, proc.stdout)
+                else:
+                    self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(proc.stdout.strip(), expected)
 
 
 if __name__ == "__main__":

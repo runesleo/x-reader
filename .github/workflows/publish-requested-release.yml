@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths:
       - ".github/release-request"
-      - ".github/workflows/publish-requested-release.yml"
 
 permissions:
   contents: read
@@ -102,7 +101,7 @@ jobs:
           print("Verified runtime:", runtime, "distribution:", distribution)
           PY
 
-      - name: Verify public owner/repo skill install
+      - name: Verify exact checkout skill install
         env:
           TARGET_SHA: ${{ steps.request.outputs.target }}
         shell: bash
@@ -110,10 +109,11 @@ jobs:
           set -euo pipefail
           smoke_dir="$(mktemp -d)"
           cd "$smoke_dir"
-          npx -y skills add runesleo/x-reader --skill x-reader -a codex -y --copy
+          npx -y skills add "$GITHUB_WORKSPACE" --skill x-reader -a codex -y --copy
           test -f .agents/skills/x-reader/SKILL.md
           grep -q '^name: x-reader$' .agents/skills/x-reader/SKILL.md
           grep -Fxq "XR_CLI_COMMIT=\"$TARGET_SHA\"" .agents/skills/x-reader/SKILL.md
+          cmp "$GITHUB_WORKSPACE/skills/x-reader/SKILL.md" .agents/skills/x-reader/SKILL.md
 
   publish:
     needs: verify
@@ -134,20 +134,33 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          expected_ref="$GITHUB_SHA"$'\t'"refs/tags/$VERSION"
+          expected_target="$GITHUB_SHA"
           expected_release="$VERSION"$'\tfalse\tfalse'
           # An API failure is not evidence that a release is absent.
           releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | [.tag_name, .draft, .prerelease] | @tsv')"
           existing="$(printf '%s\n' "$releases" | awk -F '\t' -v version="$VERSION" '$1 == version {print}')"
-          remote_ref="$(git ls-remote --refs origin "refs/tags/$VERSION")"
+          # Peel annotated/signed tags to their target commit; reject ambiguous refs.
+          tag_target() {
+            local refs
+            refs="$(git ls-remote --tags origin "refs/tags/$VERSION" "refs/tags/$VERSION^{}")" || return 1
+            printf '%s\n' "$refs" | awk -v ref="refs/tags/$VERSION" '
+              $2 == ref { direct = $1; direct_count++; next }
+              $2 == ref "^{}" { peeled = $1; peeled_count++; next }
+              NF { unexpected++ }
+              END {
+                if (unexpected || direct_count > 1 || peeled_count > 1 || (peeled_count && !direct_count)) exit 1
+                if (direct_count) print (peeled_count ? peeled : direct)
+              }'
+          }
+          remote_target="$(tag_target)"
           if [[ -n "$existing" ]]; then
-            if [[ "$existing" != "$expected_release" || "$remote_ref" != "$expected_ref" ]]; then
+            if [[ "$existing" != "$expected_release" || "$remote_target" != "$expected_target" ]]; then
               echo "Existing release is not the verified distribution snapshot; reconcile manually." >&2
               exit 1
             fi
             echo "Exact release already exists; nothing to do."
           else
-            if [[ -n "$remote_ref" ]]; then
+            if [[ -n "$remote_target" ]]; then
               echo "Tag already exists without a confirmed Release; reconcile before retrying." >&2
               exit 1
             fi
@@ -171,7 +184,7 @@ jobs:
               --title "$TITLE" \
               --notes-file "$notes_file"
           fi
-          actual_ref="$(git ls-remote --refs origin "refs/tags/$VERSION")"
+          actual_target="$(tag_target)"
           actual_release="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$VERSION" --jq '[.tag_name, .draft, .prerelease] | @tsv')"
-          test "$actual_ref" = "$expected_ref"
+          test "$actual_target" = "$expected_target"
           test "$actual_release" = "$expected_release"
