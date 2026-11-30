@@ -1,3 +1,3 @@
-VERSION=v0.5.0
-TARGET_SHA=0b6e5f280f8e7527f5b58c76f4c771d356474e51
-TITLE=x-reader v0.5.0 — Evidence Receipts and safer source reading
+VERSION=v0.5.1
+TARGET_SHA=41c86cd0a2f0ff5fe0e6b96c929f3920209618a8
+TITLE=x-reader v0.5.1 — Safer cache bootstrap and audio preview
