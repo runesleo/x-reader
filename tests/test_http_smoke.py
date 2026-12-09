@@ -1,9 +1,11 @@
 import http.client
 import json
+import re
 import subprocess
 import threading
 import unittest
 from unittest.mock import patch
+from xml.etree import ElementTree
 
 from x_reader.web_app import EvidenceRequestHandler, ThreadingHTTPServer
 
@@ -30,11 +32,12 @@ class HttpFixtureSmokeTest(unittest.TestCase):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            for path, marker in (
-                ("/", "Turn a URL into source content your AI agent can actually use."),
-                ("/en", "Universal content reader for AI agents"),
-                ("/zh", "把一个链接，真正读成 AI 能用的内容。"),
-                ("/app", "Paste a source. Check what was actually read."),
+            origin = "https://xreader.leolabs.me"
+            for path, canonical_path, marker in (
+                ("/", "/en", "Turn a URL into source content your AI agent can actually use."),
+                ("/en", "/en", "Universal content reader for AI agents"),
+                ("/zh", "/zh", "把一个链接，真正读成 AI 能用的内容。"),
+                ("/app", "/app", "Paste a source. Check what was actually read."),
             ):
                 conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
                 conn.request("GET", path)
@@ -43,8 +46,47 @@ class HttpFixtureSmokeTest(unittest.TestCase):
                 self.assertEqual(response.status, 200, path)
                 self.assertIn("text/html", response.getheader("Content-Type") or "")
                 self.assertIn(marker, body, path)
+                self.assertEqual(
+                    re.findall(r'<link rel="canonical" href="([^"]+)"', body),
+                    [origin + canonical_path],
+                    path,
+                )
+                if path != "/app":
+                    self.assertIn('href="/app"', body, path)
                 conn.close()
         finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
+    def test_crawler_files_list_only_live_canonical_pages(self):
+        origin = "https://xreader.leolabs.me"
+        server = ThreadingHTTPServer(("127.0.0.1", 0), EvidenceRequestHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+        try:
+            conn.request("GET", "/robots.txt")
+            robots = conn.getresponse()
+            self.assertEqual(robots.status, 200)
+            self.assertEqual(robots.getheader("Content-Type"), "text/plain; charset=utf-8")
+            self.assertEqual(robots.read().decode("utf-8").splitlines(), [
+                "User-agent: *", "Disallow:", "", f"Sitemap: {origin}/sitemap.xml",
+            ])
+
+            conn.request("GET", "/sitemap.xml")
+            sitemap = conn.getresponse()
+            self.assertEqual(sitemap.status, 200)
+            self.assertEqual(sitemap.getheader("Content-Type"), "application/xml; charset=utf-8")
+            xml = ElementTree.fromstring(sitemap.read())
+            namespace = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+            self.assertEqual(xml.tag, f"{{{namespace['s']}}}urlset")
+            self.assertEqual(
+                [loc.text for loc in xml.findall("s:url/s:loc", namespace)],
+                [f"{origin}/en", f"{origin}/zh", f"{origin}/app"],
+            )
+        finally:
+            conn.close()
             server.shutdown()
             server.server_close()
             thread.join(timeout=2)

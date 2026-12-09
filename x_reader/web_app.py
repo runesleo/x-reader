@@ -66,6 +66,28 @@ SECURITY_HEADERS = (
     ),
 )
 
+_PUBLIC_WEB_ORIGIN = "https://xreader.leolabs.me"
+_CANONICAL_WEB_PAGES = {
+    "/en": "landing-en.html",
+    "/zh": "landing-zh.html",
+    "/app": "index.html",
+}
+_WEB_PAGE_ALIASES = {"/": "/en", **{f"{path}/": path for path in _CANONICAL_WEB_PAGES}}
+_SITEMAP_XML = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + "".join(f"  <url><loc>{_PUBLIC_WEB_ORIGIN}{path}</loc></url>\n"
+              for path in _CANONICAL_WEB_PAGES)
+    + "</urlset>\n"
+)
+_CRAWLER_FILES = {
+    "/robots.txt": (
+        "text/plain; charset=utf-8",
+        f"User-agent: *\nDisallow:\n\nSitemap: {_PUBLIC_WEB_ORIGIN}/sitemap.xml\n".encode("utf-8"),
+    ),
+    "/sitemap.xml": ("application/xml; charset=utf-8", _SITEMAP_XML.encode("utf-8")),
+}
+
 
 class HostedPolicyError(ValueError):
     """The URL is valid input but outside the public hosted MVP policy."""
@@ -420,18 +442,16 @@ class EvidenceRequestHandler(BaseHTTPRequestHandler):
         path = self._path()
         if path is None:
             return
-        page = {
-            "/": "landing-en.html",
-            "/en": "landing-en.html",
-            "/en/": "landing-en.html",
-            "/zh": "landing-zh.html",
-            "/zh/": "landing-zh.html",
-            "/app": "index.html",
-            "/app/": "index.html",
-        }.get(path)
+        page = _CANONICAL_WEB_PAGES.get(_WEB_PAGE_ALIASES.get(path, path))
         if page:
             body = _asset_html(page)
             self._headers(200, "text/html; charset=utf-8", len(body))
+            self.wfile.write(body)
+            return
+        crawler_file = _CRAWLER_FILES.get(path)
+        if crawler_file:
+            content_type, body = crawler_file
+            self._headers(200, content_type, len(body))
             self.wfile.write(body)
             return
         if path == "/healthz":
