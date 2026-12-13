@@ -74,6 +74,19 @@ class CliJsonOutputTest(unittest.TestCase):
         self.assertEqual(payload["error"], "source unavailable")
         self.assertEqual(payload["error_type"], "ValueError")
 
+    @patch("x_reader.cli.UnifiedInbox")
+    @patch("x_reader.cli.UniversalReader")
+    def test_redirected_windows_output_is_utf8(self, reader_cls, _inbox_cls):
+        self.item.title = "新闻 — café"
+        reader_cls.return_value.read = AsyncMock(return_value=self.item)
+        raw = io.BytesIO()
+        output = io.TextIOWrapper(raw, encoding="cp1252", write_through=True)
+        with patch.object(sys, "argv", ["x-reader", self.url, "--json"]), \
+                patch.object(sys, "platform", "win32"), redirect_stdout(output), \
+                patch.object(sys, "stderr", io.StringIO()):
+            main()
+        self.assertEqual(json.loads(raw.getvalue().decode("utf-8"))["title"], self.item.title)
+
     @patch("x_reader.cli.cmd_fetch")
     def test_json_flag_can_precede_url(self, fetch):
         with patch.object(sys, "argv", ["x-reader", "--json", self.url]):
