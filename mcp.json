@@ -5,7 +5,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "x-reader[mcp] @ git+https://github.com/runesleo/x-reader@41c86cd0a2f0ff5fe0e6b96c929f3920209618a8",
+        "x-reader[mcp] @ git+https://github.com/runesleo/x-reader@4925301063971087e1bc54d218e849db183a4eee",
         "x-reader-mcp"
       ]
     }
