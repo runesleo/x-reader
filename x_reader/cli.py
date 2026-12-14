@@ -5,7 +5,8 @@ x-reader CLI — fetch content from any platform.
 Usage:
     x-reader <url>                     # Fetch a single URL
     x-reader <url1> <url2> ...         # Fetch multiple URLs
-    x-reader <url> --json              # Full machine-readable payload (UTF-8)
+    x-reader <url> --json              # Full machine-readable payload and evidence receipt (UTF-8)
+    x-reader --help                    # Show usage
     x-reader doctor [--json]           # Read-only self-check: what is ready, what is missing
     x-reader list                      # Show inbox contents
     x-reader clear                     # Clear inbox
@@ -22,6 +23,7 @@ try:
     if _os.environ.get("X_READER_HOSTED") != "1":  # hosted reads must not pick up local secrets
         load_dotenv()
 
+    from x_reader.evidence import build_receipt, failure_receipt
     from x_reader.reader import UniversalReader
     from x_reader.schema import UnifiedInbox, SourceType
     _IMPORT_ERROR = None
@@ -35,41 +37,72 @@ def get_inbox_path() -> str:
     return os.getenv("INBOX_FILE", "unified_inbox.json")
 
 
+def _payload_with_receipt(item, requested_url: str) -> dict:
+    payload = item.to_dict()
+    payload["receipt"] = build_receipt(payload, requested_url=requested_url)
+    return payload
+
+
+def _read_error_payload(error: Exception, requested_url: str) -> dict:
+    return {
+        "ok": False,
+        "error": str(error),
+        "error_type": type(error).__name__,
+        "receipt": failure_receipt(
+            requested_url, "source_fetch_failed", "x-reader could not fetch the source reliably",
+        ),
+    }
+
+
 def cmd_fetch(urls: list[str], json_output: bool = False, media_preview_seconds: int = 0,
               full_short_audio: bool = False, full_long_audio: bool = False):
     """Fetch one or more URLs.
 
     When json_output is True, stdout is machine-readable JSON containing the
-    complete UnifiedContent payload instead of the human preview.
+    complete UnifiedContent payload and canonical evidence receipt instead of
+    the human preview. A zero exit code only means a payload was returned;
+    inspect receipt.status to determine whether the source was actually read.
     """
     import os
-    inbox = None if os.environ.get("X_READER_HOSTED") == "1" else UnifiedInbox(get_inbox_path())
-    reader = UniversalReader(
-        inbox=inbox, media_preview_seconds=media_preview_seconds,
-        full_short_audio=full_short_audio, full_long_audio=full_long_audio,
-    )
-
     async def run():
+        inbox = None if os.environ.get("X_READER_HOSTED") == "1" else UnifiedInbox(get_inbox_path())
+        reader = UniversalReader(
+            inbox=inbox, media_preview_seconds=media_preview_seconds,
+            full_short_audio=full_short_audio, full_long_audio=full_long_audio,
+        )
         if len(urls) == 1:
             item = await reader.read(urls[0])
             if json_output:
-                print(json.dumps(item.to_dict(), ensure_ascii=False, indent=2))
+                print(json.dumps(_payload_with_receipt(item, urls[0]), ensure_ascii=False, indent=2))
             else:
                 print(f"✅ [{item.source_type.value}] {item.title[:60]}")
                 print(f"   {item.url}")
                 print(f"   {item.content[:200]}...")
+        elif json_output:
+            # read_batch drops failed items, so its output cannot be zipped
+            # reliably with the requested URLs (especially after redirects).
+            # Keep the same concurrent reads but preserve one row per input.
+            if media_preview_seconds or full_short_audio or full_long_audio:
+                raise ValueError("Audio preview and full-audio modes support exactly one URL")
+            results = await asyncio.gather(*(reader.read(url) for url in urls), return_exceptions=True)
+            rows = []
+            failed = False
+            for url, result in zip(urls, results):
+                if isinstance(result, Exception):
+                    rows.append(_read_error_payload(result, url))
+                    failed = True
+                elif isinstance(result, BaseException):
+                    raise result
+                else:
+                    rows.append(_payload_with_receipt(result, url))
+            print(json.dumps(rows, ensure_ascii=False, indent=2))
+            if failed:
+                sys.exit(1)
         else:
             items = await reader.read_batch(urls)
-            if json_output:
-                print(json.dumps(
-                    [item.to_dict() for item in items],
-                    ensure_ascii=False,
-                    indent=2,
-                ))
-            else:
-                for item in items:
-                    print(f"✅ [{item.source_type.value}] {item.title[:60]}")
-                print(f"\n📦 Fetched {len(items)}/{len(urls)} URLs")
+            for item in items:
+                print(f"✅ [{item.source_type.value}] {item.title[:60]}")
+            print(f"\n📦 Fetched {len(items)}/{len(urls)} URLs")
 
     try:
         asyncio.run(run())
@@ -81,10 +114,9 @@ def cmd_fetch(urls: list[str], json_output: bool = False, media_preview_seconds:
         sys.exit(130)
     except Exception as e:
         if json_output:
-            print(json.dumps(
-                {"ok": False, "error": str(e), "error_type": type(e).__name__},
-                ensure_ascii=False,
-            ))
+            error = (_read_error_payload(e, urls[0]) if len(urls) == 1 else
+                     {"ok": False, "error": str(e), "error_type": type(e).__name__})
+            print(json.dumps(error, ensure_ascii=False))
         else:
             print(f"❌ {e}")
         sys.exit(1)
@@ -155,14 +187,15 @@ def main():
             if reconfigure is not None:
                 reconfigure(encoding="utf-8", errors="backslashreplace")
 
-    if len(sys.argv) < 2:
+    if len(sys.argv) < 2 or sys.argv[1:] in (["-h"], ["--help"], ["help"]):
         print("""
 📖 x-reader — Universal content reader
 
 Usage:
     x-reader <url>              Fetch content from any URL
     x-reader <url1> <url2>      Fetch multiple URLs
-    x-reader <url> --json       Print complete UnifiedContent as JSON
+    x-reader <url> --json       Print complete UnifiedContent and evidence receipt as JSON
+    x-reader --help            Show this help (also -h or help)
     x-reader <podcast-url> --media-preview-seconds 12 --json
                                 Opt-in local ASR of 1-30s; always PARTIAL
     x-reader <podcast-url> --media-full-short --json
@@ -258,7 +291,7 @@ Examples:
         else:
             cmd_fetch(urls, json_output=json_output)
     else:
-        usage_error(f"Unknown command: {cmd}. Run 'x-reader' with no args for help")
+        usage_error(f"Unknown command: {cmd}. Run 'x-reader --help' for help")
 
 
 if __name__ == "__main__":

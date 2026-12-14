@@ -198,17 +198,23 @@ Check what is ready and what is missing (read-only; add `--json` for agents):
 x-reader doctor
 ```
 
-Get the complete machine-readable payload:
+Show usage with `x-reader --help`, `x-reader -h`, `x-reader help`, or the bare `x-reader` command.
+
+Get the complete machine-readable UTF-8 payload:
 
 ```bash
 x-reader https://x.com/elonmusk/status/123456 --json
 ```
+
+The existing UnifiedContent fields are preserved, with an additional `receipt` object containing `status`, `reason_code`, `evidence`, `components`, `requested_url`, and `canonical_url`. Inspect `receipt.status` (`PASS`, `PARTIAL`, `FAIL`, or `UNKNOWN`): exit 0 indicates that a payload was returned, not that every source layer was read. Fetch exceptions return machine-readable errors with a `FAIL` receipt and non-zero exit status.
 
 Multiple URLs:
 
 ```bash
 x-reader https://url1.com https://url2.com --json
 ```
+
+JSON batches return one row per requested URL in input order, including individual error rows with `FAIL` receipts; any fetch exception makes the command exit non-zero. Redirects keep the original requested URL separate from the canonical URL.
 
 Browser fallback:
 
