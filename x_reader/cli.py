@@ -5,7 +5,7 @@ x-reader CLI — fetch content from any platform.
 Usage:
     x-reader <url>                     # Fetch a single URL
     x-reader <url1> <url2> ...         # Fetch multiple URLs
-    x-reader <url> --json              # Full machine-readable payload
+    x-reader <url> --json              # Full machine-readable payload (UTF-8)
     x-reader doctor [--json]           # Read-only self-check: what is ready, what is missing
     x-reader list                      # Show inbox contents
     x-reader clear                     # Clear inbox
@@ -148,6 +148,13 @@ def parse_media_preview_option(args: list[str]) -> tuple[list[str], int]:
 
 
 def main():
+    # Redirected streams on Windows can default to the local ANSI code page.
+    if sys.platform == "win32":
+        for stream in (sys.stdout, sys.stderr):
+            reconfigure = getattr(stream, "reconfigure", None)
+            if reconfigure is not None:
+                reconfigure(encoding="utf-8", errors="backslashreplace")
+
     if len(sys.argv) < 2:
         print("""
 📖 x-reader — Universal content reader
