@@ -310,6 +310,8 @@ Tools exposed:
 - `list_inbox()`
 - `detect_platform(url)`
 
+`read_url` and `read_batch` return structured JSON with a canonical `receipt`. Inspect `receipt.status` (`PASS`, `PARTIAL`, `FAIL`, `UNKNOWN`) before using source content. A source fetch exception returns an explicit `ok: false` result with a `FAIL` receipt, even when the MCP call itself completes without a protocol error. Batch results preserve input order and include one row per requested URL, including failures. `receipt.requested_url` identifies the request, and `receipt.canonical_url` identifies the returned source. This change is additive for successful reads, but consumers that previously retried only on MCP protocol errors must also check the receipt. `list_inbox` remains a local-history tool, not evidence of a fresh read.
+
 For Claude Code, add the server with the CLI instead of editing a Claude Desktop config:
 
 ```bash
