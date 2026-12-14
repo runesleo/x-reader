@@ -8,6 +8,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) for stru
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-14
+
+This maintenance release includes the changes already merged since v0.5.1. It does not deploy or change the hosted service.
+
+### Fixed
+
+- CLI JSON now includes the canonical Evidence Receipt with `status`, `reason_code`, evidence, and requested and final URLs. The original content fields remain available. A returned payload or exit code 0 is not proof that the full source was read. (#63, #67)
+- JSON batches preserve input order and report individual fetch failures instead of losing the failed result. Fetch exceptions retain a nonzero exit status. (#63, #67)
+- Windows redirected CLI output uses UTF-8 for stdout and stderr, including help and error messages. Thanks to @Rain3Dmetrology for the report and @Aschenbath for the contribution. (#64, #66)
+- Standalone `--help`, `-h`, and `help` display usage and exit successfully. (#65, #67)
+
+### Changed
+
+- Show verified source-reading examples on the website, with evidence coverage and missing-layer distinctions. (#62)
+
+### Verification and limits
+
+- The merged CLI fixes passed Python 3.10/3.11 Linux CI and 416 local regression tests, with two tests skipped. Windows CP1252 streams were simulated on macOS; independent native Windows verification remains outstanding.
+- The Skill and remote MCP launcher are pinned to the verified runtime revision, not a moving branch. Existing installations may need to upgrade their CLI or plugin to receive the fixes.
+
 ## [0.5.1] - 2026-11-27
 
 This maintenance release includes the changes already merged since v0.5.0. It does not deploy the hosted service.

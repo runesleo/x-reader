@@ -1,6 +1,6 @@
 [project]
 name = "x-reader"
-version = "0.5.1"
+version = "0.5.2"
 description = "Universal content reader for AI agents with structured sources and evidence coverage"
 readme = "README.md"
 license = {text = "MIT"}
