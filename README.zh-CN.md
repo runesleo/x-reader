@@ -297,6 +297,8 @@ uvx --with "mcp[cli]>=1.0,<2" --from git+https://github.com/runesleo/x-reader.gi
 - `list_inbox()`
 - `detect_platform(url)`
 
+`read_url` 和 `read_batch` 返回包含统一 `receipt` 的结构化 JSON。使用来源内容前，请检查 `receipt.status`（`PASS`、`PARTIAL`、`FAIL`、`UNKNOWN`）。来源获取异常会显式返回 `ok: false` 和 `FAIL` 证据，即使 MCP 调用本身没有协议错误。批量结果按输入顺序保留每条 URL（包括失败项）；`receipt.requested_url` 标识请求，`receipt.canonical_url` 标识实际返回来源。成功读取原字段保持兼容，但原先仅根据 MCP 协议错误重试的客户端也需检查证据状态。`list_inbox` 仍为本地历史记录工具，不代表新一次读取。
+
 Claude Code 推荐直接用 CLI 添加，不要把配置写进 Claude Desktop 的配置文件：
 
 ```bash
