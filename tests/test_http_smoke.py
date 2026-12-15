@@ -5,6 +5,8 @@ import threading
 import unittest
 from unittest.mock import patch
 
+from importlib.resources import files
+
 from x_reader.web_app import EvidenceRequestHandler, ThreadingHTTPServer
 
 
@@ -65,6 +67,26 @@ class HttpFixtureSmokeTest(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertIn("text/html", response.getheader("Content-Type") or "")
             self.assertIn("<title>x-reader · Universal content reader for AI agents</title>", body)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
+    def test_favicon_is_served(self):
+        expected = files("x_reader.web").joinpath("favicon.ico").read_bytes()
+        server = ThreadingHTTPServer(("127.0.0.1", 0), EvidenceRequestHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+            conn.request("GET", "/favicon.ico")
+            response = conn.getresponse()
+            body = response.read()
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.getheader("Content-Type"), "image/x-icon")
+            self.assertTrue(body.startswith(b"\x00\x00\x01\x00"))
+            self.assertEqual(body, expected)
+            conn.close()
         finally:
             server.shutdown()
             server.server_close()
