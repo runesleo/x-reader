@@ -401,6 +401,25 @@ Copy `.env.example` to `.env`.
 | `OUTPUT_DIR` | No | Optional Markdown output directory |
 | `OBSIDIAN_VAULT` | No | Optional Obsidian vault path |
 
+## Roadmap
+
+Let readers paste a link on mobile, the web, the CLI or an AI client and get the original material for reading, saving, export or analysis.
+
+### Now
+
+- [ ] Read a link in a clean environment. On mobile, switch URLs, cancel a wait and retry a failure without displaying or copying a previous result.
+- [ ] Compare the same posts, podcasts and videos across the web, CLI and MCP. Retain source links and distinguish complete, partial, metadata-only and failed reads.
+
+Verify the same revision against these checks. Where a candidate already exists, test it before starting another implementation.
+
+### Next
+
+Check that readers can return to the originals after organizing, saving and exporting multiple sources, then continue with AI analysis.
+
+### Later
+
+Preserve the free local workflow. Validate onboarding, cost and repeat use separately for optional hosting.
+
 ## Architecture
 
 ```text
