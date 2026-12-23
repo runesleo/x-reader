@@ -10,8 +10,7 @@
 
 x-reader 能读取 X/Twitter 帖子（含附带视频）、YouTube、Bilibili、播客、网页文章、微信公众号、小红书、Telegram、RSS 和开放网页，整理成 AI 可以直接使用的结构化原文。如果有一层没读到——没看的视频、登录墙、付费墙试读——它会标成 **PARTIAL**、**FAIL** 或 **UNKNOWN**，不会假装已经读完。
 
-<!-- 首屏演示 GIF 待录制（拍摄清单 #1）。录好后加入：assets/x-reader-hero-demo.gif -->
-<!-- <p align="center"><img src="assets/x-reader-hero-demo.gif" alt="粘贴一条带视频的 X 帖子，x-reader 返回帖子正文，并把没读到的部分标为 PARTIAL" width="820"></p> -->
+<p align="center"><img src="assets/x-reader-hero-demo.gif" alt="粘贴一条带视频的 X 帖子，x-reader 返回帖子正文，并把没读到的部分标为 PARTIAL" width="820"></p>
 
 **[▶ 网页版直接试用，无需安装](https://xreader.leolabs.me/app?utm_source=github_readme)** · **[产品介绍](https://xreader.leolabs.me/zh?utm_source=github_readme)**
 

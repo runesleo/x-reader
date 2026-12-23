@@ -8,8 +8,7 @@
 
 x-reader reads X/Twitter posts (including attached video), YouTube, Bilibili, podcasts, articles, WeChat, Xiaohongshu, Telegram, RSS and the open web, and hands your agent structured source content. If a layer is missing — an unread video, a login wall, a paywall teaser — it says **PARTIAL**, **FAIL** or **UNKNOWN** instead of pretending the read is complete.
 
-<!-- Hero demo GIF pending (shot list #1). Once recorded, add: assets/x-reader-hero-demo.gif -->
-<!-- <p align="center"><img src="assets/x-reader-hero-demo.gif" alt="Paste an X post with an attached video, x-reader returns the post text and marks anything missing as PARTIAL" width="820"></p> -->
+<p align="center"><img src="assets/x-reader-hero-demo.gif" alt="Paste an X post with an attached video, x-reader returns the post text and marks anything missing as PARTIAL" width="820"></p>
 
 **[▶ Try it in the browser — no install](https://xreader.leolabs.me/app?utm_source=github_readme)** · **[Website](https://xreader.leolabs.me/en?utm_source=github_readme)** · **简体中文：[README.zh-CN.md](./README.zh-CN.md)**
 
