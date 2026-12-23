@@ -2,14 +2,23 @@
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/runesleo/x-reader?style=social)](https://github.com/runesleo/x-reader/stargazers)
 
-**Give your agent a URL. Let x-reader handle the source.**
+**Give your AI agent a link. Get the original source — and an honest note on what it couldn't read.**
 
-x-reader is a universal content reader for AI agents. It reads X/Twitter, articles, YouTube, Bilibili, podcasts, WeChat, Xiaohongshu, Telegram, RSS, and the open web, then normalizes the result into structured source content for downstream research, summarization, and automation.
+x-reader reads X/Twitter posts (including attached video), YouTube, Bilibili, podcasts, articles, WeChat, Xiaohongshu, Telegram, RSS and the open web, and hands your agent structured source content. If a layer is missing — an unread video, a login wall, a paywall teaser — it says **PARTIAL**, **FAIL** or **UNKNOWN** instead of pretending the read is complete.
 
-Its differentiator is evidence-aware reading: **a search snippet is not the source, a tweet caption is not the attached video, and a video description is not a transcript.** When a material source layer is still missing, x-reader keeps that gap explicit instead of pretending the read is complete.
+<!-- Hero demo GIF pending (shot list #1). Once recorded, add: assets/x-reader-hero-demo.gif -->
+<!-- <p align="center"><img src="assets/x-reader-hero-demo.gif" alt="Paste an X post with an attached video, x-reader returns the post text and marks anything missing as PARTIAL" width="820"></p> -->
 
-**简体中文：** [README.zh-CN.md](./README.zh-CN.md) · **Website:** [xreader.leolabs.me](https://xreader.leolabs.me/en) · [Try it in the browser](https://xreader.leolabs.me/app)
+**[▶ Try it in the browser — no install](https://xreader.leolabs.me/app?utm_source=github_readme)** · **[Website](https://xreader.leolabs.me/en?utm_source=github_readme)** · **简体中文：[README.zh-CN.md](./README.zh-CN.md)**
+
+### Why people use it
+
+- **One reader for 10+ platforms** — stop wiring a different scraper into every agent workflow.
+- **Source, not snippets** — a search snippet is not the source, a caption is not the attached video, a description is not a transcript.
+- **Evidence status on every read** — `PASS` / `PARTIAL` / `FAIL` / `UNKNOWN`, so your agent knows what it can claim.
+- **Runs on your machine** — Agent Skill, CLI and MCP server; no telemetry. The hosted web app is a separate, no-login service for public links.
 
 ## Set up in one step
 
@@ -18,6 +27,8 @@ Paste this into your AI agent (Claude Code, Codex, Cursor, …):
 > Set up x-reader on this computer by following the official instructions at https://github.com/runesleo/x-reader/blob/main/install.md.
 
 Your agent installs the skill and the CLI, runs the read-only `x-reader doctor` self-check, and reads a first link with you. The steps it follows are in [install.md](./install.md); to do it by hand, see below.
+
+Then paste any link and say: *"Read the original source, and tell me what you actually read and what is still missing."*
 
 ## Install as a plugin
 
@@ -459,6 +470,17 @@ x_reader/
 ## Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=runesleo/x-reader&type=Date)](https://star-history.com/#runesleo/x-reader&Date)
+
+## What's next
+
+- ⭐ If x-reader saves you time, a star helps other people find it.
+- 🐦 Follow [@runes_leo](https://x.com/runes_leo) for updates, demos and new open-source tools.
+- 📣 Release notes and tool updates: [Leo Labs Alpha on Telegram](https://t.me/runesgangalpha)
+- 💬 Discussion: [Leo Labs group on Telegram](https://t.me/runesgang) (join via [@RunesgangGuard_bot](https://t.me/RunesgangGuard_bot) verification, or start at [join.leolabs.me](https://join.leolabs.me))
+- 🧪 Try it without installing: [xreader.leolabs.me/app](https://xreader.leolabs.me/app?utm_source=github_readme_cta)
+- 🌐 More tools, writing and projects: [leolabs.me](https://leolabs.me?utm_source=github_readme_cta)
+
+**Need more than the local tool?** If you want a hosted API, batch reading, shared history, or help wiring x-reader into your own agent or product, email **hello@leolabs.me** with "x-reader" in the subject and a short note on your use case. x-reader itself stays free and MIT-licensed.
 
 ## Author
 
