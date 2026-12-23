@@ -2,18 +2,25 @@
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/runesleo/x-reader?style=social)](https://github.com/runesleo/x-reader/stargazers)
 
 [English](./README.md)
 
-**给 Agent 一个 URL，剩下的来源读取交给 x-reader。**
+**丢一个链接给你的 AI，拿到原文——并清楚知道哪些没读到。**
 
-x-reader 是给 AI Agent 用的通用内容读取层（Universal Content Reader）。它负责读取 X/Twitter、网页文章、YouTube、Bilibili、播客、微信公众号、小红书、Telegram、RSS 和开放网页，再把结果统一整理成 Agent 可以继续研究、总结和自动化处理的结构化来源内容。
+x-reader 能读取 X/Twitter 帖子（含附带视频）、YouTube、Bilibili、播客、网页文章、微信公众号、小红书、Telegram、RSS 和开放网页，整理成 AI 可以直接使用的结构化原文。如果有一层没读到——没看的视频、登录墙、付费墙试读——它会标成 **PARTIAL**、**FAIL** 或 **UNKNOWN**，不会假装已经读完。
 
-它的差异化不是“再做一个摘要器”，而是 evidence-aware reading：
+<!-- 首屏演示 GIF 待录制（拍摄清单 #1）。录好后加入：assets/x-reader-hero-demo.gif -->
+<!-- <p align="center"><img src="assets/x-reader-hero-demo.gif" alt="粘贴一条带视频的 X 帖子，x-reader 返回帖子正文，并把没读到的部分标为 PARTIAL" width="820"></p> -->
 
-**搜索摘要不等于原文，推文正文不等于附件视频，视频简介也不等于视频里的口头内容。**
+**[▶ 网页版直接试用，无需安装](https://xreader.leolabs.me/app?utm_source=github_readme)** · **[产品介绍](https://xreader.leolabs.me/zh?utm_source=github_readme)**
 
-如果关键来源层还没读到，x-reader 会把缺口保留下来，而不是假装这次读取已经完成。
+### 为什么用它
+
+- **一个读取层覆盖 10+ 平台**：不用给每个 Agent 工作流单独接爬虫。
+- **读原文，不读摘要**：搜索摘要不等于原文，帖子配文不等于附带视频，视频简介不等于字幕。
+- **每次读取都有证据状态**：`PASS` / `PARTIAL` / `FAIL` / `UNKNOWN`，让 AI 知道哪些结论站得住。
+- **在你自己的电脑上运行**：Agent Skill、命令行和 MCP server，无遥测；网页版是独立的免登录服务，只读公开链接。
 
 ## Evidence Receipt 网页工具
 
@@ -27,7 +34,9 @@ x-reader 是给 AI Agent 用的通用内容读取层（Universal Content Reader�
 
 > 按照 https://github.com/runesleo/x-reader/blob/main/install.md 的官方说明，在这台电脑上安装 x-reader。
 
-它会自己装好 skill 和命令行工具，跑一遍只读的 `x-reader doctor` 自检，再陪你读第一个链接。它照着做的步骤写在 [install.md](./install.md)；想手动装，看下面。产品页：[xreader.leolabs.me](https://xreader.leolabs.me/zh) · [网页版试用](https://xreader.leolabs.me/app)
+它会自己装好 skill 和命令行工具，跑一遍只读的 `x-reader doctor` 自检，再陪你读第一个链接。它照着做的步骤写在 [install.md](./install.md)；想手动装，看下面。
+
+然后丢一个链接，说：*「读一下原文，告诉我你实际读到了什么、还缺什么。」*
 
 ## 作为插件安装
 
@@ -416,6 +425,17 @@ asyncio.run(main())
     └─ 用户要求分析
         └─ 先确认 source coverage，再分析
 ```
+
+## 接下来
+
+- ⭐ 如果 x-reader 帮你省了时间，点个 Star 能让更多人看到它。
+- 🐦 关注 [@runes_leo](https://x.com/runes_leo)，看更新、演示和新的开源工具。
+- 📣 版本与工具更新：[Telegram 频道 Leo Labs Alpha](https://t.me/runesgangalpha)
+- 💬 交流讨论：[Telegram 群 Leo Labs](https://t.me/runesgang)（入群需先通过 [@RunesgangGuard_bot](https://t.me/RunesgangGuard_bot) 验证，或从 [join.leolabs.me](https://join.leolabs.me) 进入）
+- 🧪 不想安装？直接用网页版：[xreader.leolabs.me/app](https://xreader.leolabs.me/app?utm_source=github_readme_cta)
+- 🌐 更多工具、文章和项目：[leolabs.me](https://leolabs.me?utm_source=github_readme_cta)
+
+**需要本地工具以外的能力？** 如果你想要托管 API、批量读取、历史记录，或者希望把 x-reader 接进自己的 Agent / 产品，可以发邮件到 **hello@leolabs.me**（标题写“x-reader”，简单说明用途），或加商务微信 **LeolabsAI**。x-reader 本身保持免费、MIT 开源。
 
 ## Author / License
 
