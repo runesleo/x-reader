@@ -233,6 +233,24 @@ x-reader login xhs
 
 默认本地 cookie 只留在本机。
 
+### 直接读取与回执校验
+
+```bash
+x-reader https://example.org/story --local-only --json
+```
+
+设置 `X_READER_LOCAL_ONLY=1` 可对所有读取启用此模式。Python 可用 `UniversalReader(local_only=True)` 或 `await reader.read(url, local_only=True)`。MCP 的 `read_url` 和 `read_batch` 均接受 `"local_only": true`。单次调用无法关闭环境变量或读取器已启用的限制。
+
+此模式跳过 Jina Reader、FxTwitter（包括帖子结构探测）、微信图片代理和 Groq 转录。仍会联网访问原站、平台接口（如 X oEmbed），浏览器也可能发出网络请求。直接读取可能失败或缺少部分内容，使用前请检查 `receipt.status` 和 `receipt.components`。
+
+[v1 JSON Schema](./schemas/evidence-receipt.v1.schema.json) 描述返回结果中的 `receipt` 对象。下面的校验函数只依赖标准库，返回结构错误列表。空列表表示格式正确，`FAIL` 回执也可以通过校验。
+
+```python
+from x_reader.evidence import validate_evidence_receipt
+
+errors = validate_evidence_receipt(payload["receipt"])
+```
+
 ## 仓库内的 Agent Skills
 
 ```text

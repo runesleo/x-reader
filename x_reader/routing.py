@@ -9,6 +9,8 @@ the reader that actually fetches it.
 from __future__ import annotations
 
 import os
+from contextlib import contextmanager
+from contextvars import ContextVar
 from urllib.parse import urlparse
 
 # Exact host or subdomain match only: "x.com" must not match "dropbox.com".
@@ -56,6 +58,25 @@ def detect_platform(url: str) -> str:
     if path.endswith(_FEED_SUFFIXES) or any(seg in _FEED_SEGMENTS for seg in path.split("/")):
         return "rss"
     return "generic"
+
+
+LOCAL_ONLY_ENV = "X_READER_LOCAL_ONLY"
+_local_only = ContextVar("x_reader_local_only", default=False)
+
+
+def is_local_only_enabled(local_only: bool = False) -> bool:
+    """A call can tighten, but never relax, its enclosing privacy policy."""
+    return local_only or _local_only.get() or os.environ.get(LOCAL_ONLY_ENV) == "1"
+
+
+@contextmanager
+def read_policy(local_only: bool):
+    """Scope policy to one async read, including redirects and asyncio.to_thread."""
+    token = _local_only.set(is_local_only_enabled(local_only))
+    try:
+        yield
+    finally:
+        _local_only.reset(token)
 
 
 def hosted_mode() -> bool:

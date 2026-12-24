@@ -16,6 +16,7 @@ import re
 from urllib.parse import unquote, urlparse
 
 from x_reader.fetchers.jina import fetch_via_jina
+from x_reader.routing import is_local_only_enabled
 
 
 _XHS_HOSTS = ("xiaohongshu.com", "rednote.com", "xhslink.com")
@@ -110,23 +111,24 @@ async def fetch_xhs(url: str) -> Dict[str, Any]:
     Returns:
         Dict with: title, content, author, url, platform
     """
-    # Tier 1: Jina Reader
-    try:
-        logger.info(f"[XHS] Tier 1 — Jina: {url}")
-        data = fetch_via_jina(url)
-        content = data.get("content", "")
-        title = data.get("title", "")
-        if _valid_note(data, data.get("url") or url):
-            return {
-                "title": title,
-                "content": content,
-                "author": data.get("author", ""),
-                "url": url,
-                "platform": "xhs",
-            }
-        logger.warning("[XHS] Jina returned login-wall stub, falling back to browser")
-    except Exception as e:
-        logger.warning(f"[XHS] Jina failed ({e}), falling back to browser")
+    if not is_local_only_enabled():
+        # Tier 1: Jina Reader
+        try:
+            logger.info(f"[XHS] Tier 1 — Jina: {url}")
+            data = fetch_via_jina(url)
+            content = data.get("content", "")
+            title = data.get("title", "")
+            if _valid_note(data, data.get("url") or url):
+                return {
+                    "title": title,
+                    "content": content,
+                    "author": data.get("author", ""),
+                    "url": url,
+                    "platform": "xhs",
+                }
+            logger.warning("[XHS] Jina returned login-wall stub, falling back to browser")
+        except Exception as e:
+            logger.warning(f"[XHS] Jina failed ({e}), falling back to browser")
 
     # Tier 2: Playwright with session
     if "xsec_token" not in url and "xiaohongshu.com/explore/" in url:
@@ -138,7 +140,7 @@ async def fetch_xhs(url: str) -> Dict[str, Any]:
     if not Path(session_path).exists():
         # Tier 3: No session — guide user
         raise RuntimeError(
-            f"❌ XHS blocked Jina and no saved session found.\n"
+            f"❌ XHS requires a browser but no saved session was found.\n"
             f"   Run: x-reader login xhs\n"
             f"   Then retry this URL."
         )

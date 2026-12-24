@@ -239,6 +239,24 @@ x-reader login xhs
 
 By default, local cookies stay local. External cookie forwarding is opt-in only.
 
+### Direct reads and receipt validation
+
+```bash
+x-reader https://example.org/story --local-only --json
+```
+
+Set `X_READER_LOCAL_ONLY=1` for all reads, or use `UniversalReader(local_only=True)` or `await reader.read(url, local_only=True)` in Python. Both MCP tools, `read_url` and `read_batch`, accept `"local_only": true`. A call cannot override an enabled environment or reader setting.
+
+This skips Jina Reader, FxTwitter (including structure probes), the WeChat image proxy and Groq transcription. Network access to the source, platform APIs such as X oEmbed, and browser requests still occur. Direct reads can fail or leave gaps. Check `receipt.status` and `receipt.components` before relying on the content.
+
+The [v1 JSON Schema](./schemas/evidence-receipt.v1.schema.json) describes the nested `receipt` object. The standard-library helper returns a list of structural errors. An empty list means the shape is valid, including for a `FAIL` receipt.
+
+```python
+from x_reader.evidence import validate_evidence_receipt
+
+errors = validate_evidence_receipt(payload["receipt"])
+```
+
 ## Agent Skills in this repo
 
 ```text

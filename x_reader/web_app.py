@@ -25,7 +25,7 @@ from typing import Any, Callable
 from urllib.parse import urlparse
 
 from x_reader.evidence import build_receipt, failure_receipt
-from x_reader.routing import ALLOWED_PLATFORMS_ENV, HOSTED_ENV, detect_platform, host_matches
+from x_reader.routing import ALLOWED_PLATFORMS_ENV, HOSTED_ENV, LOCAL_ONLY_ENV, detect_platform, host_matches
 from x_reader.usage_metrics import prune_expired, record_response
 from x_reader.utils.proc import run_bounded
 
@@ -131,6 +131,8 @@ def _minimal_child_env(home: Path, inbox_file: Path) -> dict[str, str]:
     env["TMPDIR"] = str(home / "tmp")
     env["INBOX_FILE"] = str(inbox_file)
     env["X_READER_ALLOW_EXTERNAL_SESSION_COOKIES"] = "0"
+    if os.environ.get(LOCAL_ONLY_ENV) == "1":
+        env[LOCAL_ONLY_ENV] = "1"
     env[HOSTED_ENV] = "1"
     env[ALLOWED_PLATFORMS_ENV] = ",".join(sorted(ALLOWED_PLATFORMS))
     return env

@@ -16,7 +16,7 @@ from x_reader.schema import (
     from_xiaohongshu, from_youtube, from_rss, from_telegram, from_podcast,
 )
 from x_reader.fetchers.jina import fetch_via_jina
-from x_reader.routing import allowed_platforms, detect_platform, hosted_mode
+from x_reader.routing import allowed_platforms, detect_platform, hosted_mode, is_local_only_enabled, read_policy
 from x_reader.utils.url_validator import canonical_url, validate_url
 
 
@@ -48,13 +48,15 @@ class UniversalReader:
     """
 
     def __init__(self, inbox: Optional[UnifiedInbox] = None, media_preview_seconds: int = 0,
-                 full_short_audio: bool = False, full_long_audio: bool = False):
+                 full_short_audio: bool = False, full_long_audio: bool = False,
+                 local_only: bool = False):
         if type(media_preview_seconds) is not int or not 0 <= media_preview_seconds <= 30:
             raise ValueError("media_preview_seconds must be 0 through 30")
         if type(full_short_audio) is not bool or type(full_long_audio) is not bool:
             raise ValueError("full media flags must be boolean")
         if sum((bool(media_preview_seconds), full_short_audio, full_long_audio)) > 1:
             raise ValueError("Preview, full-short and full-long modes cannot be enabled together")
+        self.local_only = local_only
         self.inbox = inbox
         self.media_preview_seconds = media_preview_seconds
         self.full_short_audio = full_short_audio
@@ -64,7 +66,7 @@ class UniversalReader:
         """Detect platform from URL (shared with the hosted surface)."""
         return detect_platform(url)
 
-    async def read(self, url: str) -> UnifiedContent:
+    async def read(self, url: str, local_only: bool = False) -> UnifiedContent:
         """
         Fetch content from any URL and return as UnifiedContent.
 
@@ -87,7 +89,8 @@ class UniversalReader:
         logger.info(f"[{platform}] {url[:60]}...")
 
         try:
-            content = await self._fetch(platform, url)
+            with read_policy(self.local_only or local_only):
+                content = await self._fetch(platform, url)
 
             if hosted_mode():
                 return content  # hosted requests never persist anything
@@ -188,7 +191,7 @@ class UniversalReader:
             if hop_platform != "generic":
                 raise CrossPlatformRedirect(hop, hop_platform)
 
-        hosted = hosted_mode()
+        direct_only = hosted_mode() or is_local_only_enabled()
         page = None
         try:
             page = await asyncio.to_thread(fetch_html_page, url, hop_guard=generic_only)
@@ -204,14 +207,14 @@ class UniversalReader:
                        "embedded_media": None, "page_signals": ["scan_budget_exceeded"]},
             )
         except Exception as exc:
-            if hosted:
+            if direct_only:
                 raise
             logger.warning(f"Direct page read failed ({type(exc).__name__}); trying Jina unverified")
 
         target_url = page["url"] if page else url
         page_usable = bool(page) and len(page["content"]) >= 40
 
-        if hosted:
+        if direct_only:
             if not page_usable:
                 raise ValueError("The page returned too little readable text")
             data, body_verified = page, True  # the text shown is the text that was checked
