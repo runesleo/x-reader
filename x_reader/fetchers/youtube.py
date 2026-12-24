@@ -121,7 +121,7 @@ def _extract_video_id(url: str) -> str:
 
 MAX_SUBTITLE_BYTES = 5 * 1024 * 1024
 MAX_INFO_JSON_BYTES = 2 * 1024 * 1024
-_CUE_TIME = re.compile(r"(\d+):(\d{2}):(\d{2})[,.](\d{3})")
+_CUE_TIME = re.compile(r"(?:(\d+):)?(\d{2}):(\d{2})[,.](\d{3})")
 
 
 def _get_subtitles_via_ytdlp(video_url: str, lang: str = "en") -> dict:
@@ -212,13 +212,13 @@ def _read_info(info_path: str) -> tuple:
 
 
 def _cue_seconds(match: tuple) -> float:
-    h, m, s, ms = (int(x) for x in match)
+    h, m, s, ms = (int(x or 0) for x in match)
     return h * 3600 + m * 60 + s + ms / 1000
 
 
 def _parse_srt(filepath: str) -> tuple:
     """Parse SRT/VTT into clean text plus every cue's (start, end) seconds."""
-    with open(filepath, 'r', encoding='utf-8', errors='replace') as f:
+    with open(filepath, 'r', encoding='utf-8-sig', errors='replace') as f:
         lines = f.readlines()
 
     text_lines = []
@@ -226,8 +226,13 @@ def _parse_srt(filepath: str) -> tuple:
     cue_start = cue_end = None
     last_line, last_end = None, None
 
+    in_header = bool(lines and re.match(r'^WEBVTT(?:\s|$)', lines[0]))
     for line in lines:
         line = line.strip()
+        if in_header:
+            if not line:
+                in_header = False
+            continue
         if '-->' in line:
             times = _CUE_TIME.findall(line)
             if len(times) >= 2:
