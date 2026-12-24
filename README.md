@@ -4,6 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/runesleo/x-reader?style=social)](https://github.com/runesleo/x-reader/stargazers)
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/runesleo/x-reader)
+[![runesleo/x-reader MCP server](https://glama.ai/mcp/servers/runesleo/x-reader/badges/score.svg)](https://glama.ai/mcp/servers/runesleo/x-reader)
 
 **Give your AI agent a link. Get the original source — and an honest note on what it couldn't read.**
 
