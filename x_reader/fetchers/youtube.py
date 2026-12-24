@@ -10,6 +10,7 @@ Requires: yt-dlp installed (brew install yt-dlp / pip install yt-dlp)
 Optional: GROQ_API_KEY env var for Whisper transcription
 """
 
+import asyncio
 import re
 import os
 import subprocess
@@ -18,7 +19,8 @@ from loguru import logger
 from typing import Dict, Any
 from urllib.parse import parse_qs, urlparse
 
-from x_reader.fetchers.jina import fetch_via_jina
+from x_reader.fetchers.jina import fetch_html_page, fetch_via_jina
+from x_reader.routing import is_local_only_enabled
 
 
 _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
@@ -77,10 +79,10 @@ _UNAVAILABLE_TITLES = {
 
 
 def _page_state(video_id: str, title: str, content: str, source_url: str = "") -> str:
-    """How the page Jina read relates to the requested video.
+    """How the fetched page relates to the requested video.
 
-    "ok": a single-video URL whose page (Jina's "URL Source", the page its
-    browser ended on, required) is that video's and carries a video title.
+    "ok": a single-video URL whose final URL identifies the video
+    and whose page carries a video title.
     "unavailable": YouTube's page for a video that is gone, private or
     restricted. "unidentified": anything else (channel, playlist, consent or
     sign-in pages, other videos, no URL Source). A title merely mentioning
@@ -386,10 +388,15 @@ async def fetch_youtube(url: str, sub_lang: str = "en") -> Dict[str, Any]:
     video_url = canonical_video_url(url)
     video_id = _extract_video_id(url)
 
-    # Step 1: Get metadata via Jina (fast, always works)
-    jina_data = fetch_via_jina(video_url or url)
-    title = jina_data["title"]
-    page_state = _page_state(video_id, title, jina_data.get("content", ""), jina_data.get("source_url", ""))
+    local_only = is_local_only_enabled()
+    if local_only:
+        page = await asyncio.to_thread(fetch_html_page, video_url or url)
+        source_url = page["url"]
+    else:
+        page = fetch_via_jina(video_url or url)
+        source_url = page.get("source_url", "")
+    title = "" if local_only and page["title"] == source_url else page["title"]
+    page_state = _page_state(video_id, title, page.get("content", ""), source_url)
 
     # Step 2: Try yt-dlp subtitles (with timing, so coverage can be proven).
     # The hosted surface runs no external tools: a hosted read is one process.
@@ -406,7 +413,7 @@ async def fetch_youtube(url: str, sub_lang: str = "en") -> Dict[str, Any]:
     transcript_source = "subtitles" if transcript else ""
 
     # Step 3: No subtitles? Try Whisper transcription
-    if not transcript and video_url_for_tools:
+    if not local_only and not transcript and video_url_for_tools:
         logger.info("No subtitles available, trying Whisper transcription...")
         transcript = _transcribe_via_whisper(video_url_for_tools)
         transcript_source = "whisper" if transcript else ""
@@ -417,13 +424,13 @@ async def fetch_youtube(url: str, sub_lang: str = "en") -> Dict[str, Any]:
         has_transcript = True
     else:
         logger.info("No transcript available, using page description")
-        content = jina_data["content"]
+        content = page["content"]
         has_transcript = False
 
     result = {
         "title": title,
         "description": content,
-        "author": jina_data.get("author", ""),
+        "author": page.get("author", ""),
         "url": url,
         "video_id": video_id,
         "has_transcript": has_transcript,

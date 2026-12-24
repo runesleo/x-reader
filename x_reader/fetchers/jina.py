@@ -15,6 +15,8 @@ from urllib.parse import urljoin, urlsplit
 from urllib3 import HTTPConnectionPool, HTTPSConnectionPool, Timeout
 from urllib3.exceptions import ConnectTimeoutError, NewConnectionError
 
+from x_reader.routing import is_local_only_enabled
+
 
 JINA_BASE = "https://r.jina.ai"
 
@@ -4020,6 +4022,8 @@ def fetch_via_jina(url: str) -> dict:
     Redirects from Jina itself are not followed automatically. A non-2xx response
     fails closed so the generic reader can try the direct pinned-HTML path.
     """
+    if is_local_only_enabled():
+        raise RuntimeError("Jina Reader is disabled in local-only mode")
     jina_url = f"{JINA_BASE}/{url}"
     logger.info(f"Jina fetch: {url}")
     deadline = time.monotonic() + JINA_TOTAL_TIMEOUT

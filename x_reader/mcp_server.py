@@ -29,10 +29,10 @@ mcp = FastMCP(
 reader = UniversalReader(inbox=UnifiedInbox())
 
 
-async def _read_result(url: str) -> dict:
+async def _read_result(url: str, local_only: bool = False) -> dict:
     """Keep the requested URL attached to the result, including failures."""
     try:
-        content = await reader.read(url)
+        content = await reader.read(url, local_only=local_only)
         payload = content.to_dict()
         payload["receipt"] = build_receipt(payload, requested_url=url)
         return payload
@@ -50,20 +50,24 @@ async def _read_result(url: str) -> dict:
 
 
 @mcp.tool()
-async def read_url(url: str) -> str:
-    """Read one URL as JSON with a canonical receipt; inspect receipt.status."""
+async def read_url(url: str, local_only: bool = False) -> str:
+    """Read one URL as JSON with a canonical receipt; inspect receipt.status.
 
-    return json.dumps(await _read_result(url), ensure_ascii=False, indent=2)
+    Set local_only to skip third-party readers and cloud transcription.
+    """
+
+    return json.dumps(await _read_result(url, local_only), ensure_ascii=False, indent=2)
 
 
 @mcp.tool()
-async def read_batch(urls: list[str]) -> str:
+async def read_batch(urls: list[str], local_only: bool = False) -> str:
     """Read URLs concurrently; return one JSON result per input, in order.
 
+    Set local_only to skip third-party readers and cloud transcription.
     Each result has a receipt. Fetch failures are explicit rows, not omitted.
     """
 
-    results = await asyncio.gather(*(_read_result(url) for url in urls))
+    results = await asyncio.gather(*(_read_result(url, local_only) for url in urls))
     return json.dumps(results, ensure_ascii=False, indent=2)
 
 

@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from loguru import logger
 
 from x_reader.fetchers.jina import fetch_direct_html, fetch_via_jina
+from x_reader.routing import is_local_only_enabled
 
 
 async def fetch_podcast(url: str, preview_seconds: int = 0,
@@ -25,6 +26,8 @@ async def fetch_podcast(url: str, preview_seconds: int = 0,
     try:
         data = await asyncio.to_thread(fetch_direct_html, url)
     except Exception as exc:
+        if is_local_only_enabled():
+            raise
         logger.warning(f"Podcast direct text fetch failed ({type(exc).__name__}); trying Jina")
         data = await asyncio.to_thread(fetch_via_jina, url)
 

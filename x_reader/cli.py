@@ -55,7 +55,7 @@ def _read_error_payload(error: Exception, requested_url: str) -> dict:
 
 
 def cmd_fetch(urls: list[str], json_output: bool = False, media_preview_seconds: int = 0,
-              full_short_audio: bool = False, full_long_audio: bool = False):
+              full_short_audio: bool = False, full_long_audio: bool = False, local_only: bool = False):
     """Fetch one or more URLs.
 
     When json_output is True, stdout is machine-readable JSON containing the
@@ -68,7 +68,7 @@ def cmd_fetch(urls: list[str], json_output: bool = False, media_preview_seconds:
         inbox = None if os.environ.get("X_READER_HOSTED") == "1" else UnifiedInbox(get_inbox_path())
         reader = UniversalReader(
             inbox=inbox, media_preview_seconds=media_preview_seconds,
-            full_short_audio=full_short_audio, full_long_audio=full_long_audio,
+            full_short_audio=full_short_audio, full_long_audio=full_long_audio, local_only=local_only,
         )
         if len(urls) == 1:
             item = await reader.read(urls[0])
@@ -194,6 +194,7 @@ def main():
 Usage:
     x-reader <url>              Fetch content from any URL
     x-reader <url1> <url2>      Fetch multiple URLs
+    x-reader <url> --local-only Skip third-party reader and transcription services
     x-reader <url> --json       Print complete UnifiedContent and evidence receipt as JSON
     x-reader --help            Show this help (also -h or help)
     x-reader <podcast-url> --media-preview-seconds 12 --json
@@ -221,7 +222,8 @@ Examples:
 
     args = sys.argv[1:]
     json_output = "--json" in args
-    args = [arg for arg in args if arg != "--json"]
+    local_only = "--local-only" in args
+    args = [arg for arg in args if arg not in ("--json", "--local-only")]
 
     def usage_error(message: str, code: int = 2):
         # With --json, stdout stays machine-readable even for usage errors.
@@ -278,18 +280,15 @@ Examples:
         if _os.environ.get("X_READER_HOSTED") == "1":
             from x_reader.utils.proc import apply_hosted_limits
             apply_hosted_limits()
-        if full_long_audio:
+        options = {"local_only": True} if local_only else {}
+        if full_long_audio or full_short_audio:
+            flag = "full-long" if full_long_audio else "full-short"
             if len(urls) != 1:
-                usage_error("--media-full-long accepts exactly one podcast URL")
-            cmd_fetch(urls, json_output=json_output, full_long_audio=True)
-        elif full_short_audio:
-            if len(urls) != 1:
-                usage_error("--media-full-short accepts exactly one podcast URL")
-            cmd_fetch(urls, json_output=json_output, full_short_audio=True)
+                usage_error(f"--media-{flag} accepts exactly one podcast URL")
+            options["full_long_audio" if full_long_audio else "full_short_audio"] = True
         elif media_preview_seconds:
-            cmd_fetch(urls, json_output=json_output, media_preview_seconds=media_preview_seconds)
-        else:
-            cmd_fetch(urls, json_output=json_output)
+            options["media_preview_seconds"] = media_preview_seconds
+        cmd_fetch(urls, json_output=json_output, **options)
     else:
         usage_error(f"Unknown command: {cmd}. Run 'x-reader --help' for help")
 
