@@ -8,6 +8,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) for stru
 
 ## [Unreleased]
 
+## [0.5.3]
+
+### Changed
+
+- MCP clients should inspect `receipt.status` after `read_url` and for each
+  `read_batch` result. A failed fetch can complete the tool call with
+  `ok: false` and a `FAIL` receipt. No source body was verified in that case.
+
+### Fixed
+
+- Parse WebVTT timestamps without hours and count only usable subtitle
+  cues toward transcript coverage.
+
 ## [0.5.2] - 2026-12-14
 
 This maintenance release includes the changes already merged since v0.5.1. It does not deploy or change the hosted service.
