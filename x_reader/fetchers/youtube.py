@@ -123,7 +123,7 @@ def _extract_video_id(url: str) -> str:
 
 MAX_SUBTITLE_BYTES = 5 * 1024 * 1024
 MAX_INFO_JSON_BYTES = 2 * 1024 * 1024
-_CUE_TIME = re.compile(r"(?:(\d+):)?(\d{2}):(\d{2})[,.](\d{3})")
+_CUE_TIME = re.compile(r"(?:(\d+):)?([0-5]\d):([0-5]\d)[,.](\d{3})")
 
 
 def _get_subtitles_via_ytdlp(video_url: str, lang: str = "en") -> dict:
@@ -219,13 +219,14 @@ def _cue_seconds(match: tuple) -> float:
 
 
 def _parse_srt(filepath: str) -> tuple:
-    """Parse SRT/VTT into clean text plus every cue's (start, end) seconds."""
+    """Parse SRT/VTT into clean text plus timing for cues with usable text."""
     with open(filepath, 'r', encoding='utf-8-sig', errors='replace') as f:
         lines = f.readlines()
 
     text_lines = []
     cues = []
     cue_start = cue_end = None
+    pending = None
     last_line, last_end = None, None
 
     in_header = bool(lines and re.match(r'^WEBVTT(?:\s|$)', lines[0]))
@@ -235,16 +236,31 @@ def _parse_srt(filepath: str) -> tuple:
             if not line:
                 in_header = False
             continue
-        if '-->' in line:
-            times = _CUE_TIME.findall(line)
-            if len(times) >= 2:
-                cue_start, cue_end = _cue_seconds(times[0]), _cue_seconds(times[1])
-                cues.append((cue_start, cue_end))
+        if not line:
+            pending = None
+            cue_start = cue_end = None
             continue
-        if not line or line.isdigit():
+        if '-->' in line:
+            pending = None
+            cue_start = cue_end = None
+            left, right = line.split('-->', 1)
+            start = _CUE_TIME.fullmatch(left.strip())
+            end = _CUE_TIME.fullmatch(right.split()[0]) if right.strip() else None
+            if start and end:
+                start_s = _cue_seconds(start.groups())
+                end_s = _cue_seconds(end.groups())
+                if end_s > start_s:
+                    cue_start, cue_end = start_s, end_s
+                    pending = (start_s, end_s)
+            continue
+        if line.isdigit():
             continue
         if line.startswith('[') and line.endswith(']'):
             continue
+        # Count each usable cue once, even if its text rolls over unchanged.
+        if pending is not None:
+            cues.append(pending)
+            pending = None
         # Auto-captions repeat the previous line while it rolls into the next
         # cue; the same words after a pause are new speech and are kept.
         rolling = (
