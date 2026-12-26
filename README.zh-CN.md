@@ -201,7 +201,7 @@ pip install "x-reader @ git+https://github.com/runesleo/x-reader.git"
 读取 URL：
 
 ```bash
-x-reader https://x.com/elonmusk/status/123456
+x-reader https://www.iana.org/help/example-domains --local-only
 ```
 
 检查哪些已就绪、还缺什么（只读；给 Agent 用加 `--json`）：
@@ -213,7 +213,7 @@ x-reader doctor
 完整 JSON：
 
 ```bash
-x-reader https://x.com/elonmusk/status/123456 --json
+x-reader https://www.iana.org/help/example-domains --local-only --json
 ```
 
 批量读取：
@@ -303,10 +303,16 @@ python3 skills/link-reader/scripts/check_reading_coverage.py --target-id "POST_I
 
 ## MCP Server
 
+在虚拟环境中安装。macOS 使用 cryptography 预编译包，避免长时间编译。若 pip 找不到兼容包，请先核对 Python 和 macOS 版本。
+
 ```bash
 git clone https://github.com/runesleo/x-reader.git
 cd x-reader
-pip install -e ".[mcp]"
+if [ "$(uname -s)" = Darwin ]; then
+    python -m pip install --only-binary=cryptography -e ".[mcp]"
+else
+    python -m pip install -e ".[mcp]"
+fi
 python mcp_server.py
 ```
 
@@ -392,7 +398,7 @@ from x_reader.reader import UniversalReader
 
 async def main():
     reader = UniversalReader()
-    content = await reader.read("https://example.com")
+    content = await reader.read("https://www.iana.org/help/example-domains", local_only=True)
     print(content.title)
     print(content.content[:200])
 

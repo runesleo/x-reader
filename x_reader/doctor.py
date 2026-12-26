@@ -249,7 +249,10 @@ def collect_checks(
         checks.append(Check(
             "mcp", "optional", "MISSING", "MCP server support",
             detail="Only needed to run x-reader as an MCP server.",
-            fix_by="agent", next=pip("mcp"),
+            fix_by="agent",
+            # Install only the missing extra on macOS, including unreleased checkouts.
+            next=(f'{_python(home)} -m pip install --only-binary=cryptography "mcp[cli]>=1.0,<2"'
+                  if mac else pip("mcp")),
         ))
 
     # ── Agent skill ──────────────────────────────────────
@@ -309,7 +312,7 @@ def format_report(checks: list[Check]) -> str:
         if states.get("package") == "INFO":
             lines.append("Package metadata unavailable. Verify the source checkout or installation first.")
         else:
-            lines.append('Core CLI checks passed. Try: x-reader "https://example.com" --json')
+            lines.append('Core CLI checks passed. Try: x-reader "https://www.iana.org/help/example-domains" --local-only --json')
         if states.get("mcp") == "MISSING":
             lines.append("MCP server requires the mcp extra in the server's Python environment.")
         audio = {"ffmpeg": "ffmpeg", "ffprobe": "ffprobe", "local-asr": "faster-whisper"}

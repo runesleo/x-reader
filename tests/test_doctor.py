@@ -41,6 +41,21 @@ class DoctorTest(unittest.TestCase):
         kwargs.update(overrides)
         return {c.id: c for c in collect_checks(**kwargs)}
 
+    def test_macos_mcp_hint_uses_wheel_without_reinstalling_checkout(self):
+        missing = _spec_for({"mcp", "requests"})
+        checks = self.checks(platform="darwin", find_spec=missing)
+        self.assertIn('--only-binary=cryptography "mcp[cli]>=1.0,<2"', checks["mcp"].next)
+        self.assertNotIn("git+", checks["mcp"].next)
+        self.assertNotIn("--only-binary", checks["core-libraries"].next)
+        for system in ("linux", "win32"):
+            self.assertNotIn("--only-binary", self.checks(platform=system, find_spec=missing)["mcp"].next)
+
+    def test_first_read_is_direct_and_reports_evidence(self):
+        text = format_report(list(self.checks().values()))
+        self.assertIn('x-reader "https://www.iana.org/help/example-domains" --local-only --json', text)
+        blocked = self.checks(find_spec=_spec_for({"requests"}))
+        self.assertNotIn("Try:", format_report(list(blocked.values())))
+
     def test_summary_separates_mcp_from_core(self):
         checks = self.checks(find_spec=_spec_for({"mcp"}), which=lambda _: "/bin/tool")
         rows = list(checks.values())

@@ -201,7 +201,7 @@ pip install "x-reader @ git+https://github.com/runesleo/x-reader.git"
 Read a URL:
 
 ```bash
-x-reader https://x.com/elonmusk/status/123456
+x-reader https://www.iana.org/help/example-domains --local-only
 ```
 
 Check what is ready and what is missing (read-only; add `--json` for agents):
@@ -215,7 +215,7 @@ Show usage with `x-reader --help`, `x-reader -h`, `x-reader help`, or the bare `
 Get the complete machine-readable UTF-8 payload:
 
 ```bash
-x-reader https://x.com/elonmusk/status/123456 --json
+x-reader https://www.iana.org/help/example-domains --local-only --json
 ```
 
 The existing UnifiedContent fields are preserved, with an additional `receipt` object containing `status`, `reason_code`, `evidence`, `components`, `requested_url`, and `canonical_url`. Inspect `receipt.status` (`PASS`, `PARTIAL`, `FAIL`, or `UNKNOWN`): exit 0 indicates that a payload was returned, not that every source layer was read. Fetch exceptions return machine-readable errors with a `FAIL` receipt and non-zero exit status.
@@ -309,12 +309,16 @@ python3 skills/link-reader/scripts/check_reading_coverage.py --target-id "POST_I
 
 ## MCP Server
 
-Clone and install the MCP extra:
+Clone and install the MCP extra in a virtual environment. On macOS, use a prebuilt cryptography wheel to avoid a long source build. If pip cannot find a compatible wheel, check your Python and macOS versions.
 
 ```bash
 git clone https://github.com/runesleo/x-reader.git
 cd x-reader
-pip install -e ".[mcp]"
+if [ "$(uname -s)" = Darwin ]; then
+    python -m pip install --only-binary=cryptography -e ".[mcp]"
+else
+    python -m pip install -e ".[mcp]"
+fi
 ```
 
 Run directly from a clone:
@@ -411,7 +415,7 @@ from x_reader.reader import UniversalReader
 
 async def main():
     reader = UniversalReader()
-    content = await reader.read("https://example.com")
+    content = await reader.read("https://www.iana.org/help/example-domains", local_only=True)
     print(content.title)
     print(content.content[:200])
 
