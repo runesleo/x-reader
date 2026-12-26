@@ -264,7 +264,8 @@ def _parse_srt(filepath: str) -> tuple:
         # Judge the visible payload before counting time. Keep real speech
         # unchanged, including escaped literals such as &lt;i&gt;.
         visible = html.unescape(_CUE_MARKUP.sub("", line)).strip()
-        if not visible or (visible.startswith('[') and visible.endswith(']')):
+        # Keep dialogue between sound labels, e.g. "[Music] Hello [Applause]".
+        if not visible or re.fullmatch(r"(?:\[[^\[\]]*\]\s*)+", visible):
             continue
         # Count each usable cue once, even if its text rolls over unchanged.
         if pending is not None:

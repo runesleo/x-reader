@@ -26,7 +26,7 @@ class SubtitleCoverageTest(unittest.TestCase):
     def test_filtered_or_empty_cues_cannot_prove_speech(self):
         for payload in ("", "[Music]", "[Applause]", "<c>[Music]</c>", "<i></i>",
                         "<v Leo><c.green><b>[Music]</b></c></v>", "<i>&nbsp;</i>",
-                        "<00:01.200><c> </c>"):
+                        "<00:01.200><c> </c>", "<c>[Music]</c> <c>[Applause]</c>"):
             with self.subTest(payload=payload):
                 text, cues = self.parse("WEBVTT\n\n00:00.000 --> 00:01.000\nHi\n\n"
                                         "00:01.000 --> 01:00.000\n" + payload + "\n")
@@ -35,7 +35,9 @@ class SubtitleCoverageTest(unittest.TestCase):
                 self.assertEqual(cues, [(0, 1)])
 
     def test_styled_speech_after_filtered_line_keeps_its_cue(self):
-        for payload in ("<i>More speech</i>", "2 < 3 and 4 > 1", "&lt;i&gt;"):
+        for payload in ("<i>More speech</i>", "2 < 3 and 4 > 1", "&lt;i&gt;",
+                        "<c>[Music]</c> Hello <c>[Applause]</c>",
+                        "<i>[Music] Hello [Applause]</i>"):
             with self.subTest(payload=payload):
                 text, cues = self.parse("WEBVTT\n\n00:00.000 --> 01:00.000\n"
                                         "<c>[Music]</c>\n" + payload + "\n")
