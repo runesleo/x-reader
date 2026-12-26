@@ -65,7 +65,7 @@ def _finite_non_negative(value: Any) -> float | None:
 
 
 def _subtitle_coverage_proven(extra: dict) -> bool:
-    """Subtitle cues cover the whole video: no long uncaptioned start, gap or tail."""
+    """Check subtitle timing thresholds, including both timeline edges."""
     if extra.get("transcript_source") != "subtitles":
         return False
     duration = _finite_positive(extra.get("duration"))
@@ -75,7 +75,7 @@ def _subtitle_coverage_proven(extra: dict) -> bool:
     gap = _finite_non_negative(extra.get("transcript_max_gap_seconds"))
     if None in (duration, start, end, covered, gap):
         return False
-    if start >= end or end > duration * 1.05 + 1 or covered > end - start + 0.01:
+    if start >= end or end > duration + 0.001 or covered > duration or covered > end - start + 0.01:
         return False
     return (
         start <= MAX_TRANSCRIPT_GAP_SECONDS
@@ -1256,14 +1256,22 @@ def classify_payload(payload: dict[str, Any]) -> dict[str, Any]:
                 "components": {"page_metadata": PASS, "spoken_media": PARTIAL, "visual_media": PARTIAL},
             }
         page_note = "" if metadata == PASS else "; the page itself could not be confirmed as the video's"
-        # x-reader reads speech, never pictures: a video is at most PARTIAL.
+        # Passing subtitle timing alone cannot establish audio or visual accuracy.
         if transcript_ours and _subtitle_coverage_proven(extra):
+            duration = float(extra["duration"])
+            covered = float(extra["transcript_covered_seconds"])
+            longest = max(
+                float(extra["transcript_start_seconds"]),
+                float(extra["transcript_max_gap_seconds"]),
+                duration - float(extra["transcript_end_seconds"]),
+            )
             return {
                 "status": PARTIAL,
                 "reason_code": "visual_media_unread",
                 "evidence": (
-                    "subtitle cues for this video cover the whole spoken timeline (no uncaptioned stretch over "
-                    f"{int(MAX_TRANSCRIPT_GAP_SECONDS)}s); the video's visual content was not analyzed{page_note}"
+                    f"Subtitle timing meets the coverage rule ({covered:g}s of {duration:g}s, "
+                    f"longest gap {longest:.3f}s including edges). "
+                    f"Audio and transcript accuracy were not verified. Visuals were not analyzed{page_note}"
                 ),
                 "components": {"page_metadata": metadata, "spoken_media": PASS, "visual_media": PARTIAL},
             }
