@@ -236,34 +236,34 @@ def _caption_words(line: str) -> bool:
     return any(c.isalnum() for c in visible)
 
 
-def _cue_intervals(lines, start, end, webvtt):
-    """Measure caption time, never infer a word boundary from character count."""
-    timed = [line for line in lines if _INLINE_TIME.search(line)] if webvtt else []
-    if not timed:
+def _cue_intervals(lines, start, end, webvtt, previous_row):
+    """Inline times belong to the entire cue, including wrapped lines."""
+    if not webvtt or not any(_INLINE_TIME.search(line) for line in lines):
         return [(start, end)] if any(_caption_words(line) for line in lines) else []
 
-    # A rolling caption can repeat the previous row above the timed row.
-    # Do not let that repeated text fill an explicitly timed music interval.
+    # Exclude an untimed rolling row only when it repeats the adjacent cue.
+    if (previous_row and not _INLINE_TIME.search(lines[0])
+            and html.unescape(_CUE_MARKUP.sub("", lines[0])).strip() == previous_row):
+        lines = lines[1:]
+    payload = " ".join(lines)
     spans = []
-    for line in timed:
-        left, pos = start, 0
-        for marker in _INLINE_TIME.finditer(line):
-            match = _CUE_TIME.fullmatch(marker[1])
-            if not match:
-                return []
-            right = _cue_seconds(match.groups())
-            if not left <= right <= end:
-                return []
-            if right > left and _caption_words(line[pos:marker.start()]):
-                spans.append((left, right))
-            left, pos = right, marker.end()
-        if left < end and _caption_words(line[pos:]):
-            spans.append((left, end))
-    # Keep a contiguous spoken run as one interval, even with word timestamps.
+    left, pos = start, 0
+    for marker in _INLINE_TIME.finditer(payload):
+        match = _CUE_TIME.fullmatch(marker[1])
+        if not match:
+            return []
+        right = _cue_seconds(match.groups())
+        if not left <= right <= end:
+            return []
+        if right > left and _caption_words(payload[pos:marker.start()]):
+            spans.append((left, right))
+        left, pos = right, marker.end()
+    if left < end and _caption_words(payload[pos:]):
+        spans.append((left, end))
     runs = []
-    for a, b in sorted(spans):
-        if runs and a <= runs[-1][1]:
-            runs[-1] = (runs[-1][0], max(b, runs[-1][1]))
+    for a, b in spans:
+        if runs and a == runs[-1][1]:
+            runs[-1] = (runs[-1][0], b)
         else:
             runs.append((a, b))
     return runs
@@ -278,6 +278,7 @@ def _parse_srt(filepath: str) -> tuple:
     cues = []
     cue_start = cue_end = None
     payload = []
+    previous_row, previous_end = None, None
     last_line, last_end = None, None
 
     webvtt = bool(lines and re.match(r'^WEBVTT(?:\s|$)', lines[0]))
@@ -295,7 +296,11 @@ def _parse_srt(filepath: str) -> tuple:
             continue
         if not line or '-->' in line:
             if cue_start is not None:
-                cues.extend(_cue_intervals(payload, cue_start, cue_end, webvtt))
+                adjacent = previous_end is not None and abs(cue_start - previous_end) <= 0.001
+                cues.extend(_cue_intervals(payload, cue_start, cue_end, webvtt,
+                                           previous_row if adjacent else None))
+                previous_row = html.unescape(_CUE_MARKUP.sub("", payload[-1])).strip() if payload else None
+                previous_end = cue_end
             payload.clear()
             cue_start = cue_end = None
             if not line:

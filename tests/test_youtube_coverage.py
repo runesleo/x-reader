@@ -109,3 +109,22 @@ class SubtitleCoverageTest(unittest.TestCase):
         self.assertIn("longest gap 30.000s including edges", receipt["evidence"])
         self.assertIn("Audio and transcript accuracy were not verified", receipt["evidence"])
         self.assertEqual(receipt["status"], "PARTIAL")
+
+    def test_inline_timeline_continues_across_line_breaks(self):
+        for sep in (" ", "\n"):
+            _, cues = self.parse("WEBVTT\n\n00:00.000 --> 01:00.000\n"
+                                 f"Hello<00:01.000> there{sep}<00:02.000> [Music]\n")
+            self.assertEqual(cues, [(0, 2)])
+        _, cues = self.parse("WEBVTT\n\n00:00.000 --> 01:00.000\nHello\n<00:32.000> [Music]\n")
+        self.assertEqual(cues, [(0, 32)])
+
+    def test_reversed_inline_times_across_lines_are_invalid(self):
+        _, cues = self.parse("WEBVTT\n\n00:00.000 --> 01:00.000\n"
+                             "Hi<00:30.000> there\n<00:02.000> again\n")
+        self.assertEqual(cues, [])
+
+    def test_only_confirmed_rollover_is_ignored_before_timed_music(self):
+        for row, expected in (("Earlier", [(0, 1), (3, 4)]), ("New", [(0, 1), (1, 4)])):
+            _, cues = self.parse("WEBVTT\n\n00:00.000 --> 00:01.000\n<c>Earlier</c>\n\n"
+                                 f"00:01.000 --> 00:04.000\n{row}\n[Music]<00:03.000> back\n")
+            self.assertEqual(cues, expected)
