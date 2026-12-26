@@ -100,3 +100,23 @@ class TestLocalVoiceAudit(unittest.TestCase):
         self.assertEqual(self.run_check()[1]['omission_check'], 'NO_DISCREPANCY')
         self.sub.write_text(self.cues[0])
         self.assertEqual(self.run_check(False)[1]['omission_check'], 'REVIEW')
+
+    def test_reference_uses_cue_text_not_deduplicated_display_text(self):
+        repeated = self.source.read_text().replace('Three.', 'Two.')
+        self.source.write_text(repeated)
+        self.sub.write_text(repeated)
+        self.assertEqual(self.run_check()[1]['text_check'], 'MATCH')
+        self.sub.write_text(self.cues[0] + '\n\n' + self.cues[1].replace('03,000', '04,000'))
+        self.assertEqual(self.run_check()[1]['omission_check'], 'REVIEW')
+
+    def test_out_of_range_or_invalid_text_cannot_restore_a_missing_sentence(self):
+        padded = self.cues[0].replace('01,000', '03,000')
+        for start, end in ((5, 6), (2, 1)):
+            stray = f'2\n00:00:0{start},000 --> 00:00:0{end},000\nTwo.'
+            self.sub.write_text('\n\n'.join([padded, stray, self.cues[2]]))
+            self.assertEqual(self.run_check()[1]['omission_check'], 'REVIEW')
+
+    def test_malformed_reference_is_rejected(self):
+        self.source.write_text(self.source.read_text().replace('02,000', '09,000'))
+        with self.assertRaises(ValueError):
+            self.run_check()

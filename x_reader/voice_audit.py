@@ -17,7 +17,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .evidence import build_receipt, validate_evidence_receipt
-from .fetchers.youtube import _CUE_MARKUP, _parse_srt, cue_coverage
+from .fetchers.youtube import (
+    _CUE_MARKUP, _CUE_TIME, _caption_words, _cue_intervals, _cue_seconds,
+    _parse_srt, cue_coverage,
+)
 from .schema import from_youtube
 
 
@@ -68,6 +71,39 @@ def _words(text):
     return ''.join(ch for ch in visible.casefold() if ch.isalnum())
 
 
+def _timed_words(path, duration):
+    """Match only timed, in-video cue text, preserving adjacent repetitions.
+
+    Display transcripts suppress repeated lines and may include orphan text.
+    Do not let a damaged cue or a trailing off-screen sentence prove a match.
+    """
+    data = Path(path).read_text(encoding='utf-8-sig')
+    webvtt = bool(re.match(r'^WEBVTT(?:\s|$)', data))
+    words = []
+    for block in re.split(r'\n{2,}', data.strip()):
+        lines = block.splitlines()
+        if webvtt and lines and re.match(r'^(?:WEBVTT|NOTE|STYLE|REGION)(?:\s|$)', lines[0]):
+            continue
+        index = 0 if lines and '-->' in lines[0] else 1
+        if index >= len(lines) or '-->' not in lines[index]:
+            return None
+        left, right = lines[index].split('-->', 1)
+        first = _CUE_TIME.fullmatch(left.strip())
+        last = _CUE_TIME.fullmatch(right.split()[0]) if right.strip() else None
+        if not first or not last:
+            return None
+        start, end = _cue_seconds(first.groups()), _cue_seconds(last.groups())
+        payload = [line.strip() for line in lines[index+1:] if line.strip()]
+        if not 0 <= start < end <= duration or any('-->' in line for line in payload):
+            return None
+        if not any(_caption_words(line) for line in payload):
+            continue
+        if not _cue_intervals(payload, start, end, webvtt, None):
+            return None
+        words.extend(_words(line) for line in payload if _caption_words(line))
+    return ''.join(words)
+
+
 def _uncovered(voice, cues):
     """Count exact uncovered frames and group sustained gaps for review."""
     spans = sorted((round(a * 1000), round(b * 1000)) for a, b in cues)
@@ -111,10 +147,11 @@ def audit(video_id, captions, voice, reference=None):
     outside, gaps = _uncovered(voice, cues)
     text_check = 'UNKNOWN'
     if reference is not None:
-        ref_text, ref_cues = _parse_srt(str(reference))
-        if not _words(ref_text) or not cue_coverage(ref_cues, duration=voice.duration):
+        expected = _timed_words(reference, voice.duration)
+        if not expected:
             raise ValueError("Invalid reference subtitles")
-        text_check = 'MATCH' if _words(ref_text) == _words(text) else 'DIFFERENT'
+        actual = _timed_words(captions, voice.duration)
+        text_check = 'MATCH' if actual == expected else 'DIFFERENT'
     url = 'https://www.youtube.com/watch?v=' + video_id
     video = dict(url=url, video_id=video_id, transcript_video_id=video_id,
                  description=text, duration=voice.duration, has_transcript=bool(text),
