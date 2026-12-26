@@ -305,7 +305,17 @@ def format_report(checks: list[Check]) -> str:
                 lines.append(f"           fix ({c.fix_by or 'agent'}): {c.next}")
         lines.append("")
     if report["ready"]:
-        lines.append('Ready. Try: x-reader "https://example.com" --json')
+        states = {c.id: c.status for c in checks}
+        if states.get("package") == "INFO":
+            lines.append("Package metadata unavailable. Verify the source checkout or installation first.")
+        else:
+            lines.append('Core CLI checks passed. Try: x-reader "https://example.com" --json')
+        if states.get("mcp") == "MISSING":
+            lines.append("MCP server requires the mcp extra in the server's Python environment.")
+        audio = {"ffmpeg": "ffmpeg", "ffprobe": "ffprobe", "local-asr": "faster-whisper"}
+        missing = [name for key, name in audio.items() if states.get(key) == "MISSING"]
+        if missing:
+            lines.append("Local long-audio transcription requires: " + ", ".join(missing))
     else:
         lines.append("Not ready: fix the core items above, then run `x-reader doctor` again.")
     return "\n".join(lines)
