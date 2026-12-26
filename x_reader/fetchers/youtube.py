@@ -11,6 +11,7 @@ Optional: GROQ_API_KEY env var for Whisper transcription
 """
 
 import asyncio
+import html
 import re
 import os
 import subprocess
@@ -124,6 +125,11 @@ def _extract_video_id(url: str) -> str:
 MAX_SUBTITLE_BYTES = 5 * 1024 * 1024
 MAX_INFO_JSON_BYTES = 2 * 1024 * 1024
 _CUE_TIME = re.compile(r"(?:(\d+):)?([0-5]\d):([0-5]\d)[,.](\d{3})")
+_CUE_MARKUP = re.compile(
+    r"</?(?:b|i|u|c|v|lang|ruby|rt)(?:[.\s][^<>]*)?>"
+    r"|<(?:\d+:)?[0-5]\d:[0-5]\d\.\d{3}>",
+    re.IGNORECASE,
+)
 
 
 def _get_subtitles_via_ytdlp(video_url: str, lang: str = "en") -> dict:
@@ -255,7 +261,11 @@ def _parse_srt(filepath: str) -> tuple:
             continue
         if line.isdigit():
             continue
-        if line.startswith('[') and line.endswith(']'):
+        # Judge the visible payload before counting time. Keep real speech
+        # unchanged, including escaped literals such as &lt;i&gt;.
+        visible = html.unescape(_CUE_MARKUP.sub("", line)).strip()
+        # Keep dialogue between sound labels, e.g. "[Music] Hello [Applause]".
+        if not visible or re.fullmatch(r"(?:\[[^\[\]]*\]\s*)+", visible):
             continue
         # Count each usable cue once, even if its text rolls over unchanged.
         if pending is not None:
