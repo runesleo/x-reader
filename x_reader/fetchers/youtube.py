@@ -12,8 +12,9 @@ Optional: GROQ_API_KEY env var for Whisper transcription
 
 import asyncio
 import html
-import re
+import math
 import os
+import re
 import subprocess
 import tempfile
 from loguru import logger
@@ -224,6 +225,50 @@ def _cue_seconds(match: tuple) -> float:
     return h * 3600 + m * 60 + s + ms / 1000
 
 
+_INLINE_TIME = re.compile(r"<((?:\d{1,6}:)?\d{2}:\d{2}\.\d{3})>")
+_SOUND = re.compile(r"\[[^\[\]]*\]")
+
+
+def _caption_words(line: str) -> bool:
+    # Unescape after stripping tags so escaped literal text survives.
+    visible = html.unescape(_CUE_MARKUP.sub("", line))
+    visible = _SOUND.sub("", visible).replace("\u200e", "").replace("\u200f", "")
+    return any(c.isalnum() for c in visible)
+
+
+def _cue_intervals(lines, start, end, webvtt, previous_row):
+    """Inline times belong to the entire cue, including wrapped lines."""
+    if not webvtt or not any(_INLINE_TIME.search(line) for line in lines):
+        return [(start, end)] if any(_caption_words(line) for line in lines) else []
+
+    # Exclude an untimed rolling row only when it repeats the adjacent cue.
+    if (previous_row and not _INLINE_TIME.search(lines[0])
+            and html.unescape(_CUE_MARKUP.sub("", lines[0])).strip() == previous_row):
+        lines = lines[1:]
+    payload = " ".join(lines)
+    spans = []
+    left, pos = start, 0
+    for marker in _INLINE_TIME.finditer(payload):
+        match = _CUE_TIME.fullmatch(marker[1])
+        if not match:
+            return []
+        right = _cue_seconds(match.groups())
+        if not left <= right <= end:
+            return []
+        if right > left and _caption_words(payload[pos:marker.start()]):
+            spans.append((left, right))
+        left, pos = right, marker.end()
+    if left < end and _caption_words(payload[pos:]):
+        spans.append((left, end))
+    runs = []
+    for a, b in spans:
+        if runs and a == runs[-1][1]:
+            runs[-1] = (runs[-1][0], b)
+        else:
+            runs.append((a, b))
+    return runs
+
+
 def _parse_srt(filepath: str) -> tuple:
     """Parse SRT/VTT into clean text plus timing for cues with usable text."""
     with open(filepath, 'r', encoding='utf-8-sig', errors='replace') as f:
@@ -232,23 +277,34 @@ def _parse_srt(filepath: str) -> tuple:
     text_lines = []
     cues = []
     cue_start = cue_end = None
-    pending = None
+    payload = []
+    previous_row, previous_end = None, None
     last_line, last_end = None, None
 
-    in_header = bool(lines and re.match(r'^WEBVTT(?:\s|$)', lines[0]))
-    for line in lines:
-        line = line.strip()
+    webvtt = bool(lines and re.match(r'^WEBVTT(?:\s|$)', lines[0]))
+    in_header = webvtt
+    # An empty line terminates a cue. A line containing one space is a
+    # YouTube rolling-caption placeholder, not an empty WebVTT line.
+    lines.append("")
+    for raw in lines:
+        line = raw.strip()
         if in_header:
             if not line:
                 in_header = False
             continue
-        if not line:
-            pending = None
-            cue_start = cue_end = None
+        if not line and webvtt and raw.rstrip("\r\n"):
             continue
-        if '-->' in line:
-            pending = None
+        if not line or '-->' in line:
+            if cue_start is not None:
+                adjacent = previous_end is not None and abs(cue_start - previous_end) <= 0.001
+                cues.extend(_cue_intervals(payload, cue_start, cue_end, webvtt,
+                                           previous_row if adjacent else None))
+                previous_row = html.unescape(_CUE_MARKUP.sub("", payload[-1])).strip() if payload else None
+                previous_end = cue_end
+            payload.clear()
             cue_start = cue_end = None
+            if not line:
+                continue
             left, right = line.split('-->', 1)
             start = _CUE_TIME.fullmatch(left.strip())
             end = _CUE_TIME.fullmatch(right.split()[0]) if right.strip() else None
@@ -257,20 +313,13 @@ def _parse_srt(filepath: str) -> tuple:
                 end_s = _cue_seconds(end.groups())
                 if end_s > start_s:
                     cue_start, cue_end = start_s, end_s
-                    pending = (start_s, end_s)
             continue
-        if line.isdigit():
+        if cue_start is not None:
+            payload.append(line)
+        elif line.isdigit():
             continue
-        # Judge the visible payload before counting time. Keep real speech
-        # unchanged, including escaped literals such as &lt;i&gt;.
-        visible = html.unescape(_CUE_MARKUP.sub("", line)).strip()
-        # Keep dialogue between sound labels, e.g. "[Music] Hello [Applause]".
-        if not visible or re.fullmatch(r"(?:\[[^\[\]]*\]\s*)+", visible):
+        if not _caption_words(line):
             continue
-        # Count each usable cue once, even if its text rolls over unchanged.
-        if pending is not None:
-            cues.append(pending)
-            pending = None
         # Auto-captions repeat the previous line while it rolls into the next
         # cue; the same words after a pause are new speech and are kept.
         rolling = (
@@ -284,10 +333,21 @@ def _parse_srt(filepath: str) -> tuple:
     return " ".join(text_lines), cues
 
 
-def cue_coverage(cues: list) -> dict:
+def cue_coverage(cues: list, duration: float | None = None) -> dict:
     """Summarise how subtitle cues cover the timeline: start, end, union and largest gap."""
+    if duration is not None and (isinstance(duration, bool) or not math.isfinite(duration) or duration <= 0):
+        return {}
     merged = []
     for start, end in sorted((float(a), float(b)) for a, b in cues):
+        if not (math.isfinite(start) and math.isfinite(end)) or start < 0:
+            return {}
+        if duration is not None:
+            if start >= duration:
+                continue
+            # Preserve the receipt's mismatch guard before clipping minor overhang.
+            if end > duration * 1.05 + 1:
+                return {}
+            end = min(end, duration)
         if end <= start:
             continue
         if merged and start <= merged[-1][1]:
@@ -297,10 +357,13 @@ def cue_coverage(cues: list) -> dict:
     if not merged:
         return {}
     gaps = [later[0] - earlier[1] for earlier, later in zip(merged, merged[1:])]
+    covered = round(sum(end - start for start, end in merged), 3)
+    if duration is not None:
+        covered = min(covered, duration)
     return {
         "transcript_start_seconds": round(merged[0][0], 3),
         "transcript_end_seconds": round(merged[-1][1], 3),
-        "transcript_covered_seconds": round(sum(end - start for start, end in merged), 3),
+        "transcript_covered_seconds": covered,
         "transcript_max_gap_seconds": round(max(gaps, default=0.0), 3),
     }
 
@@ -471,7 +534,7 @@ async def fetch_youtube(url: str, sub_lang: str = "en") -> Dict[str, Any]:
         "platform": "youtube",
     }
     if transcript_source == "subtitles":
-        result.update(cue_coverage(subs["cues"]))
+        result.update(cue_coverage(subs["cues"], duration=subs["duration"]))
         # yt-dlp's own metadata for the subtitles names the video they belong to.
         result["transcript_video_id"] = subs.get("video_id", "")
     return result
