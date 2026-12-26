@@ -41,6 +41,28 @@ class DoctorTest(unittest.TestCase):
         kwargs.update(overrides)
         return {c.id: c for c in collect_checks(**kwargs)}
 
+    def test_summary_separates_mcp_from_core(self):
+        checks = self.checks(find_spec=_spec_for({"mcp"}), which=lambda _: "/bin/tool")
+        rows = list(checks.values())
+        self.assertTrue(build_report(rows)["ready"])
+        summary = format_report(rows).split("\n\n")[-1]
+        self.assertIn("Core CLI checks passed", summary)
+        self.assertIn("MCP server requires", summary)
+        self.assertNotIn("long-audio", summary)
+
+    def test_summary_names_only_missing_audio_dependencies(self):
+        checks = self.checks(which=lambda name: "/bin/tool" if name == "ffmpeg" else None,
+                             find_spec=_spec_for({"faster_whisper"}))
+        summary = format_report(list(checks.values())).split("\n\n")[-1]
+        self.assertTrue(summary.endswith("requires: ffprobe, faster-whisper"))
+        self.assertNotIn("MCP server requires", summary)
+
+    def test_summary_flags_missing_package_metadata(self):
+        rows = list(self.checks(installed_version=lambda: None).values())
+        self.assertTrue(build_report(rows)["ready"])
+        self.assertIn("Verify the source", format_report(rows))
+        self.assertNotIn("Try:", format_report(rows))
+
     def test_core_ready_even_when_all_optional_tools_are_missing(self):
         checks = self.checks(find_spec=_spec_for(missing=("playwright", "telethon", "mcp")))
         self.assertEqual(checks["python"].status, "OK")

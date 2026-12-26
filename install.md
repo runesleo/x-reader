@@ -48,7 +48,8 @@ XR_BIN=x-reader
 It is read-only and prints each item as `OK`, `MISSING`, `BLOCKED` or `INFO`, with who fixes it (`agent` or `user`) and the next command. Add `--json` if you prefer to parse it.
 
 - Continue only when the report says `ready: true` (exit code 0). Rows that are not `OK` carry `fix_by` and `next`.
-- **Core** items must be `OK` before you continue.
+- Resolve any **Core** item marked `MISSING` or `BLOCKED`. If package metadata is `INFO`, verify that the interpreter is using the intended source checkout or installation before continuing.
+- Exit code 0 and `ready=true` in `doctor --json` cover core checks only. For MCP, run the check in the server environment and look for `mcp=OK`. For local long-audio transcription, check `ffmpeg`, `ffprobe`, and `local-asr`. These checks do not start the server or load a model.
 - **Optional** items unlock specific sources (video tools, transcription, logged-in pages, Telegram, MCP). Only set up the ones the user actually needs, and ask before installing system packages.
 
 ## 5. First success
