@@ -18,6 +18,16 @@ class WebSurfaceProductTest(unittest.TestCase):
         self.assertIn('hreflang="en"', self.zh)
         self.assertIn('href="/app"', self.zh)
 
+    def test_public_pages_reference_favicon(self):
+        icon = '<link rel="icon" href="/favicon.ico" type="image/x-icon" />'
+        self.assertIn(icon, self.en)
+        self.assertIn(icon, self.zh)
+        self.assertIn(icon, self.app)
+        self.assertTrue(
+            files("x_reader.web").joinpath("favicon.ico").is_file(),
+            "favicon.ico must ship with the public web assets",
+        )
+
     def test_product_positioning_is_universal_reader_first(self):
         self.assertIn("Universal content reader", self.en)
         self.assertIn("Turn a URL into source content your AI agent can actually use.", self.en)
