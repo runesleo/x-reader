@@ -293,8 +293,12 @@ def _response_from_receipt(
     }
 
 
-def _asset_html(name: str = "index.html") -> bytes:
+def _asset_bytes(name: str) -> bytes:
     return files("x_reader.web").joinpath(name).read_bytes()
+
+
+def _asset_html(name: str = "index.html") -> bytes:
+    return _asset_bytes(name)
 
 
 _ERROR_CODES = {
@@ -458,6 +462,11 @@ class EvidenceRequestHandler(BaseHTTPRequestHandler):
         if crawler_file:
             content_type, body = crawler_file
             self._headers(200, content_type, len(body))
+            self.wfile.write(body)
+            return
+        if path == "/favicon.ico":
+            body = _asset_bytes("favicon.ico")
+            self._headers(200, "image/x-icon", len(body))
             self.wfile.write(body)
             return
         if path == "/healthz":
