@@ -16,6 +16,8 @@ x-reader 能读取 X/Twitter 帖子（含附带视频）、YouTube、Bilibili、
 
 **[▶ 网页版直接试用，无需安装](https://xreader.leolabs.me/app?utm_source=github_readme)** · **[产品介绍](https://xreader.leolabs.me/zh?utm_source=github_readme)**
 
+想把读到的原文用于 X 选题、起草和审核？[查看 AI 工作流模板与远程代搭](https://leolabs.me/workflows?utm_source=github&utm_medium=readme&utm_campaign=x-reader) · 微信 LeolabsAI，备注「x-reader」。
+
 ### 为什么用它
 
 - **一个读取层覆盖 10+ 平台**：不用给每个 Agent 工作流单独接爬虫。
@@ -55,7 +57,7 @@ x-reader 能读取 X/Twitter 帖子（含附带视频）、YouTube、Bilibili、
 |---|---|---|---|
 | [polymarket-toolkit](https://github.com/runesleo/polymarket-toolkit) | 只读的 Polymarket 钱包画像、盈亏、Brier 分 | ✓ | ✓ |
 | [x-signal-digest](https://github.com/runesleo/x-signal-digest) | 把 X 信息流压成 0–3 条有用信号 | ✓ | ✓ |
-| [video-explainer-kit](https://github.com/runesleo/claude-video-kit) | 选题 → 审过的竖屏讲解视频 | ✓ | ✓ |
+| [video-explainer-kit](https://github.com/runesleo/agent-video-kit) | 选题 → 审过的竖屏讲解视频 | ✓ | ✓ |
 | [talk-human](https://github.com/runesleo/talk-human) | 让稿子读起来像你自己说话 | ✓ | ✓ |
 | [multi-ai-sync](https://github.com/runesleo/multi-ai-sync) | 查各个 AI 的结果有没有回到你电脑 | ✓ | ✓ |
 

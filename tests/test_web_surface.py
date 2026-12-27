@@ -1,4 +1,5 @@
 from importlib.resources import files
+from pathlib import Path
 import unittest
 
 
@@ -17,6 +18,27 @@ class WebSurfaceProductTest(unittest.TestCase):
         self.assertIn('rel="canonical" href="https://xreader.leolabs.me/zh"', self.zh)
         self.assertIn('hreflang="en"', self.zh)
         self.assertIn('href="/app"', self.zh)
+
+    def test_static_workflow_links(self):
+        url = "https://leolabs.me/workflows?utm_source=xreader&utm_medium=web&utm_campaign=x-reader"
+        for content, html in (("landing_en", self.en), ("landing_zh", self.zh), ("app_result", self.app)):
+            with self.subTest(content=content):
+                self.assertIn(f'href="{url}&utm_content={content}"', html)
+
+    def test_landing_pages_link_to_mcp_server(self):
+        for html in (self.en, self.zh):
+            self.assertIn('href="https://github.com/runesleo/x-reader#mcp-server"', html)
+            self.assertNotIn("#MCP-Server", html)
+
+    def test_readme_workflow_and_video_links(self):
+        root = Path(__file__).resolve().parents[1]
+        url = "https://leolabs.me/workflows?utm_source=github&utm_medium=readme&utm_campaign=x-reader"
+        for filename in ("README.md", "README.zh-CN.md"):
+            with self.subTest(filename=filename):
+                readme = (root / filename).read_text(encoding="utf-8")
+                self.assertIn(f"]({url})", "\n".join(readme.splitlines()[:25]))
+                self.assertIn("https://github.com/runesleo/agent-video-kit", readme)
+                self.assertNotIn("claude-video-kit", readme)
 
     def test_public_pages_reference_favicon(self):
         icon = '<link rel="icon" href="/favicon.ico" type="image/x-icon" />'
