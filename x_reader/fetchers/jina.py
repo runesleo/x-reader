@@ -3917,6 +3917,23 @@ def fetch_html_page(url: str, max_redirects: int = 5, hop_guard=None) -> dict:
     }
 
 
+def _decode_html(body: bytes, encoding: str | None) -> str:
+    """Honor BOM, HTTP charset, then early meta declarations, in that order."""
+    from html5lib._inputstream import HTMLBinaryInputStream
+
+    # html5lib recognizes the web label latin1 but not Python's latin-1.
+    stream = HTMLBinaryInputStream(
+        body,
+        transport_encoding="latin1" if encoding == "latin-1" else encoding,
+        default_encoding="utf-8",
+        useChardet=False,
+    )
+    # The bounded prescan leaves the stream just past any BOM. Decode in
+    # one pass so a truncated final character also gets a replacement.
+    codec = stream.charEncoding[0].codec_info
+    return codec.decode(stream.rawStream.read(), "replace")[0]
+
+
 def _download_html(url: str, max_redirects: int = 5, hop_guard=None) -> tuple[str, str]:
     """GET a public HTML page over pinned, validated hops; return (html, final_url).
 
@@ -3962,14 +3979,14 @@ def _download_html(url: str, max_redirects: int = 5, hop_guard=None) -> tuple[st
                 _DIRECT_TYPES,
             )
 
-            charset_match = re.search(r"charset=([^;\s]+)", raw_content_type)
-            encoding = (
-                charset_match.group(1).strip('"\'')
-                if charset_match
-                else "utf-8"
-            )
-            page = _Page(body.decode(encoding, errors="replace"))
-            page.media_type = raw_content_type.split(";", 1)[0].strip().lower() or "text/html"
+            media_type = raw_content_type.split(";", 1)[0].strip()
+            charset = re.search(r""";\s*charset\s*=\s*["']?([^;\s"']+)""", raw_content_type)
+            encoding = charset.group(1) if charset else None
+            if media_type == "text/html":
+                page = _Page(_decode_html(body, encoding))
+            else:
+                page = _Page(body.decode(encoding or "utf-8", errors="replace"))
+            page.media_type = media_type
             return page, current
         finally:
             if response is not None:
