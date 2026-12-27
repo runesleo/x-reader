@@ -14,6 +14,8 @@ x-reader reads X/Twitter posts (including attached video), YouTube, Bilibili, po
 
 **[▶ Try it in the browser — no install](https://xreader.leolabs.me/app?utm_source=github_readme)** · **[Website](https://xreader.leolabs.me/en?utm_source=github_readme)** · **简体中文：[README.zh-CN.md](./README.zh-CN.md)**
 
+Turn source material into an X research and publishing workflow. [Explore paid templates and setup (Chinese)](https://leolabs.me/workflows?utm_source=github&utm_medium=readme&utm_campaign=x-reader) · Contact hello@leolabs.me.
+
 ### Why people use it
 
 - **One reader for 10+ platforms** — stop wiring a different scraper into every agent workflow.
@@ -47,7 +49,7 @@ The same `runesleo` marketplace lists Leo's other tools. After adding it, instal
 |---|---|---|---|
 | [polymarket-toolkit](https://github.com/runesleo/polymarket-toolkit) | Read-only Polymarket wallet profiles, PnL, Brier scores | ✓ | ✓ |
 | [x-signal-digest](https://github.com/runesleo/x-signal-digest) | Turn an X feed into 0–3 useful signals | ✓ | ✓ |
-| [video-explainer-kit](https://github.com/runesleo/claude-video-kit) | Brief → reviewed vertical explainer video | ✓ | ✓ |
+| [video-explainer-kit](https://github.com/runesleo/agent-video-kit) | Brief → reviewed vertical explainer video | ✓ | ✓ |
 | [talk-human](https://github.com/runesleo/talk-human) | Make drafts sound like you | ✓ | ✓ |
 | [multi-ai-sync](https://github.com/runesleo/multi-ai-sync) | Check every agent's results reach your machine | ✓ | ✓ |
 
@@ -503,7 +505,7 @@ x_reader/
 - 🧪 Try it without installing: [xreader.leolabs.me/app](https://xreader.leolabs.me/app?utm_source=github_readme_cta)
 - 🌐 More tools, writing and projects: [leolabs.me](https://leolabs.me?utm_source=github_readme_cta)
 
-**Need more than the local tool?** If you want a hosted API, batch reading, shared history, or help wiring x-reader into your own agent or product, email **hello@leolabs.me** with "x-reader" in the subject and a short note on your use case. x-reader itself stays free and MIT-licensed.
+**Need more than the local tool?** If you want a hosted API, batch reading, shared history, or help wiring x-reader into your own agent or product, email **hello@leolabs.me** with "x-reader" in the subject and a short note on your use case, or message **LeolabsAI** on WeChat. x-reader itself stays free and MIT-licensed.
 
 ## Author
 
