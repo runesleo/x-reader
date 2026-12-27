@@ -33,6 +33,8 @@ Your agent installs the skill and the CLI, runs the read-only `x-reader doctor` 
 
 Then paste any link and say: *"Read the original source, and tell me what you actually read and what is still missing."*
 
+See the [CLI and MCP quickstart for Codex, Cursor and Grok Bot](./docs/QUICKSTART_MCP_CLI.md) and [extraction benchmarks](./benchmarks/README.md).
+
 ## Install as a plugin
 
 The plugin bundles the skills in [`skills/`](./skills) and the x-reader MCP server (started with `uvx`, so [uv](https://docs.astral.sh/uv/) must be installed).
