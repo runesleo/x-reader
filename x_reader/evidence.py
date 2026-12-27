@@ -65,7 +65,7 @@ def _finite_non_negative(value: Any) -> float | None:
 
 
 def _subtitle_coverage_proven(extra: dict) -> bool:
-    """Subtitle cues cover the whole video: no long uncaptioned start, gap or tail."""
+    """Check subtitle timing thresholds, including both timeline edges."""
     if extra.get("transcript_source") != "subtitles":
         return False
     duration = _finite_positive(extra.get("duration"))
@@ -75,7 +75,7 @@ def _subtitle_coverage_proven(extra: dict) -> bool:
     gap = _finite_non_negative(extra.get("transcript_max_gap_seconds"))
     if None in (duration, start, end, covered, gap):
         return False
-    if start >= end or end > duration * 1.05 + 1 or covered > end - start + 0.01:
+    if start >= end or end > duration + 0.001 or covered > duration or covered > end - start + 0.01:
         return False
     return (
         start <= MAX_TRANSCRIPT_GAP_SECONDS
@@ -1256,14 +1256,22 @@ def classify_payload(payload: dict[str, Any]) -> dict[str, Any]:
                 "components": {"page_metadata": PASS, "spoken_media": PARTIAL, "visual_media": PARTIAL},
             }
         page_note = "" if metadata == PASS else "; the page itself could not be confirmed as the video's"
-        # x-reader reads speech, never pictures: a video is at most PARTIAL.
+        # Passing subtitle timing alone cannot establish audio or visual accuracy.
         if transcript_ours and _subtitle_coverage_proven(extra):
+            duration = float(extra["duration"])
+            covered = float(extra["transcript_covered_seconds"])
+            longest = max(
+                float(extra["transcript_start_seconds"]),
+                float(extra["transcript_max_gap_seconds"]),
+                duration - float(extra["transcript_end_seconds"]),
+            )
             return {
                 "status": PARTIAL,
                 "reason_code": "visual_media_unread",
                 "evidence": (
-                    "subtitle cues for this video cover the whole spoken timeline (no uncaptioned stretch over "
-                    f"{int(MAX_TRANSCRIPT_GAP_SECONDS)}s); the video's visual content was not analyzed{page_note}"
+                    f"Subtitle timing meets the coverage rule ({covered:g}s of {duration:g}s, "
+                    f"longest gap {longest:.3f}s including edges). "
+                    f"Audio and transcript accuracy were not verified. Visuals were not analyzed{page_note}"
                 ),
                 "components": {"page_metadata": metadata, "spoken_media": PASS, "visual_media": PARTIAL},
             }
@@ -1496,3 +1504,80 @@ def failure_receipt(
         "fetched_at": "",
         "content_chars": 0,
     }
+
+
+# Structural v1 contract. Classification and audio proof checks need the original
+# payload, which a receipt deliberately omits.
+RECEIPT_STATUSES = (PASS, PARTIAL, FAIL, UNKNOWN)
+RECEIPT_REQUIRED = (
+    "status", "reason_code", "evidence", "components", "requested_url",
+    "canonical_url", "source_type", "title", "fetched_at", "content_chars",
+)
+_RECEIPT_STRINGS = (
+    "reason_code", "evidence", "requested_url", "canonical_url", "source_type",
+    "title", "fetched_at", "fetch_method", "media_status", "transcript_coverage",
+    "coverage_basis",
+)
+_RECEIPT_COUNTS = (
+    "content_chars", "preview_seconds", "audio_bytes", "asr_segments", "chunk_count",
+    "segment_count", "reused_source_chunks", "reused_asr_segments", "asr_boundary_adjustments",
+)
+_RECEIPT_NUMBERS = (
+    "media_duration_seconds", "decoded_duration_seconds", "processed_seconds",
+    "coverage_ratio", "max_boundary_overrun_seconds",
+)
+_RECEIPT_FLAGS = ("has_transcript", "verified_complete_bytes", "local_only")
+_RECEIPT_HASHES = (
+    "media_sha256", "media_url_sha256", "transcript_sha256",
+    "chunk_manifest_sha256", "segments_manifest_sha256",
+)
+
+
+def _receipt_number(value: Any) -> bool:
+    return (type(value) is int or (type(value) is float and math.isfinite(value))) and value >= 0
+
+
+def validate_evidence_receipt(receipt: dict[str, Any]) -> list[str]:
+    """Return v1 shape errors, allowing additive fields. An empty list means valid."""
+    if not isinstance(receipt, dict):
+        return ["receipt must be an object"]
+    errors = [f"{key} is required" for key in RECEIPT_REQUIRED if key not in receipt]
+    for key, value in receipt.items():
+        if not isinstance(key, str):
+            errors.append("receipt keys must be strings")
+        elif key == "status" and value not in RECEIPT_STATUSES:
+            errors.append("status must be PASS, PARTIAL, FAIL or UNKNOWN")
+        elif key == "components":
+            if not isinstance(value, dict):
+                errors.append("components must be an object")
+                continue
+            for name, status in value.items():
+                if not isinstance(name, str) or status not in RECEIPT_STATUSES:
+                    errors.append(f"components[{name!r}] must map a string to a receipt status")
+        elif key in _RECEIPT_STRINGS:
+            if not isinstance(value, str):
+                errors.append(f"{key} must be a string")
+            elif key in ("reason_code", "evidence") and not value.strip():
+                errors.append(f"{key} must be non-empty")
+        elif key in _RECEIPT_COUNTS and (type(value) is not int or value < 0):
+            errors.append(f"{key} must be a non-negative integer")
+        elif key in _RECEIPT_NUMBERS and not _receipt_number(value):
+            errors.append(f"{key} must be a finite non-negative number")
+        elif key in _RECEIPT_FLAGS and not isinstance(value, bool):
+            errors.append(f"{key} must be a boolean")
+        elif key in _RECEIPT_HASHES:
+            # Unused manifest digests are empty for short audio.
+            if not isinstance(value, str) or (value and not re.fullmatch(r"[0-9a-f]{64}", value)):
+                errors.append(f"{key} must be empty or a lowercase SHA-256 digest")
+        elif key == "coverage_intervals":
+            if not isinstance(value, list):
+                errors.append("coverage_intervals must be an array")
+                continue
+            for i, span in enumerate(value):
+                if not isinstance(span, dict):
+                    errors.append(f"coverage_intervals[{i}] must be an object")
+                    continue
+                for bound in ("start_seconds", "end_seconds"):
+                    if not _receipt_number(span.get(bound)):
+                        errors.append(f"coverage_intervals[{i}].{bound} must be a finite non-negative number")
+    return errors

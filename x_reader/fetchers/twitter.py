@@ -22,6 +22,7 @@ from typing import Dict, Any, Optional
 from urllib.parse import urlparse, urlunparse
 
 from x_reader.fetchers.jina import fetch_via_jina
+from x_reader.routing import is_local_only_enabled
 
 
 FXTWITTER_API = "https://api.fxtwitter.com"
@@ -167,6 +168,8 @@ def _fetch_via_fxtwitter(url: str, timeout: float = 10) -> Dict[str, Any]:
     Fetch full tweet text via FxTwitter API.
     Free, no auth, returns complete text (no truncation).
     """
+    if is_local_only_enabled():
+        raise RuntimeError("FxTwitter is disabled in local-only mode")
     match = _x_path(url, _STATUS_PATH)
     if not match:
         raise ValueError(f"Cannot parse tweet URL: {url}")
@@ -351,6 +354,8 @@ def _fetch_article_via_jina(url: str) -> Dict[str, Any]:
     By default this does not send local X cookies to Jina. Users can opt in by
     setting X_READER_ALLOW_EXTERNAL_SESSION_COOKIES=1 if they trust the service.
     """
+    if is_local_only_enabled():
+        raise RuntimeError("Jina Reader is disabled in local-only mode")
     article_url = url if _is_article_url(url) else _article_url_from_status(url)
     if not article_url:
         raise ValueError(f"Cannot build X Article URL from: {url}")
@@ -480,6 +485,7 @@ async def fetch_twitter(url: str) -> Dict[str, Any]:
         Dict with: text, author, url, title, platform
     """
     url = _normalize_x_url(url)
+    local_only = is_local_only_enabled()
     author = _extract_author(url)
     requested_id = _extract_status_id(url)
 
@@ -490,28 +496,29 @@ async def fetch_twitter(url: str) -> Dict[str, Any]:
             data = _fetch_via_oembed(url)
             text = (data.get("text") or "").strip()
             if data.get("post_id") != requested_id:
-                logger.warning("[Twitter] oEmbed answered for a different post; trying FxTwitter")
+                logger.warning("[Twitter] oEmbed answered for a different post")
             elif text and not _is_thin_oembed_text(text):
                 media_status = data.get("media_status", "unknown")
                 media_probe_method = "oembed_html"
                 # oEmbed carries no structured media, quote, poll or article data.
                 structure: Dict[str, Any] = {}
                 oembed_text, fetch_method = text, "oembed"
-                try:
-                    structure = _fetch_via_fxtwitter(url, timeout=3)
-                    probe_media = structure.get("media_status", "unknown")
-                    if probe_media == "present" or media_status == "unknown":
-                        media_status, media_probe_method = (
-                            ("present", media_probe_method) if media_status == "present" else (probe_media, "fxtwitter"))
-                    probe_text = (structure.get("text") or "").strip()
-                    if probe_text and probe_text != text:
-                        # the structured read carries the whole post; oEmbed's text may be cut short
-                        text, fetch_method = probe_text, "fxtwitter"
-                except Exception as probe_error:
-                    logger.warning(
-                        f"[Twitter] Structure probe unavailable ({type(probe_error).__name__}); "
-                        "media and structure stay unknown"
-                    )
+                if not local_only:
+                    try:
+                        structure = _fetch_via_fxtwitter(url, timeout=3)
+                        probe_media = structure.get("media_status", "unknown")
+                        if probe_media == "present" or media_status == "unknown":
+                            media_status, media_probe_method = (
+                                ("present", media_probe_method) if media_status == "present" else (probe_media, "fxtwitter"))
+                        probe_text = (structure.get("text") or "").strip()
+                        if probe_text and probe_text != text:
+                            # the structured read carries the whole post; oEmbed's text may be cut short
+                            text, fetch_method = probe_text, "fxtwitter"
+                    except Exception as probe_error:
+                        logger.warning(
+                            f"[Twitter] Structure probe unavailable ({type(probe_error).__name__}); "
+                            "media and structure stay unknown"
+                        )
 
                 result = _with_structure({
                     "text": text,
@@ -530,6 +537,9 @@ async def fetch_twitter(url: str) -> Dict[str, Any]:
                 logger.warning("[Twitter] oEmbed returned thin or truncated content")
         except Exception as e:
             logger.warning(f"[Twitter] oEmbed failed ({e})")
+
+    if local_only:
+        return await _read_x_browser(url, author)
 
     # Tier 2: FxTwitter API (structured public tweet fallback).
     if _is_tweet_url(url):
@@ -600,6 +610,10 @@ async def fetch_twitter(url: str) -> Dict[str, Any]:
     except Exception as e:
         logger.warning(f"[Twitter] Jina failed ({e})")
 
+    return await _read_x_browser(url, author)
+
+
+async def _read_x_browser(url: str, author: str) -> Dict[str, Any]:
     # Tier 5: Playwright + session with X-specific extraction.
     # Not on the hosted surface: it has no sessions and must not start browsers.
     from x_reader.routing import hosted_mode

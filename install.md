@@ -48,22 +48,25 @@ XR_BIN=x-reader
 It is read-only and prints each item as `OK`, `MISSING`, `BLOCKED` or `INFO`, with who fixes it (`agent` or `user`) and the next command. Add `--json` if you prefer to parse it.
 
 - Continue only when the report says `ready: true` (exit code 0). Rows that are not `OK` carry `fix_by` and `next`.
-- **Core** items must be `OK` before you continue.
+- Resolve any **Core** item marked `MISSING` or `BLOCKED`. If package metadata is `INFO`, verify that the interpreter is using the intended source checkout or installation before continuing.
+- Exit code 0 and `ready=true` in `doctor --json` cover core checks only. For MCP, run the check in the server environment and look for `mcp=OK`. For local long-audio transcription, check `ffmpeg`, `ffprobe`, and `local-asr`. These checks do not start the server or load a model.
 - **Optional** items unlock specific sources (video tools, transcription, logged-in pages, Telegram, MCP). Only set up the ones the user actually needs, and ask before installing system packages.
+
+For a missing MCP package on macOS, run the following command with the server's Python interpreter. It requires a compatible cryptography wheel to avoid a local Rust build. If no wheel matches, check the Python and macOS versions before retrying.
+
+```bash
+python -m pip install --only-binary=cryptography "mcp[cli]>=1.0,<2"
+```
 
 ## 5. First success
 
-Ask the user for a link they want read. If they don't have one, use this public X post with an attached video:
-
-```text
-https://x.com/dontbesilent/status/2103875422522077377
-```
-
-Read it:
+Use the user's link when provided. Otherwise try this public text page without third-party reader services.
 
 ```bash
-"$XR_BIN" "<url>" --json
+"$XR_BIN" "https://www.iana.org/help/example-domains" --local-only --json
 ```
+
+Check `receipt.status` and the returned text. A successful read of this page verifies public text only. If the read fails, keep the actual status and reason.
 
 Then follow the skill's evidence contract and tell the user, in a few lines:
 

@@ -2,14 +2,24 @@
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/runesleo/x-reader?style=social)](https://github.com/runesleo/x-reader/stargazers)
+[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/runesleo/x-reader)
+[![runesleo/x-reader MCP server](https://glama.ai/mcp/servers/runesleo/x-reader/badges/score.svg)](https://glama.ai/mcp/servers/runesleo/x-reader)
 
-**Give your agent a URL. Let x-reader handle the source.**
+**Give your AI agent a link. Get the original source — and an honest note on what it couldn't read.**
 
-x-reader is a universal content reader for AI agents. It reads X/Twitter, articles, YouTube, Bilibili, podcasts, WeChat, Xiaohongshu, Telegram, RSS, and the open web, then normalizes the result into structured source content for downstream research, summarization, and automation.
+x-reader reads X/Twitter posts (including attached video), YouTube, Bilibili, podcasts, articles, WeChat, Xiaohongshu, Telegram, RSS and the open web, and hands your agent structured source content. If a layer is missing — an unread video, a login wall, a paywall teaser — it says **PARTIAL**, **FAIL** or **UNKNOWN** instead of pretending the read is complete.
 
-Its differentiator is evidence-aware reading: **a search snippet is not the source, a tweet caption is not the attached video, and a video description is not a transcript.** When a material source layer is still missing, x-reader keeps that gap explicit instead of pretending the read is complete.
+<p align="center"><img src="assets/x-reader-hero-demo.gif" alt="Paste an X post with an attached video, x-reader returns the post text and marks anything missing as PARTIAL" width="820"></p>
 
-**简体中文：** [README.zh-CN.md](./README.zh-CN.md) · **Website:** [xreader.leolabs.me](https://xreader.leolabs.me/en) · [Try it in the browser](https://xreader.leolabs.me/app)
+**[▶ Try it in the browser — no install](https://xreader.leolabs.me/app?utm_source=github_readme)** · **[Website](https://xreader.leolabs.me/en?utm_source=github_readme)** · **简体中文：[README.zh-CN.md](./README.zh-CN.md)**
+
+### Why people use it
+
+- **One reader for 10+ platforms** — stop wiring a different scraper into every agent workflow.
+- **Source, not snippets** — a search snippet is not the source, a caption is not the attached video, a description is not a transcript.
+- **Evidence status on every read** — `PASS` / `PARTIAL` / `FAIL` / `UNKNOWN`, so your agent knows what it can claim.
+- **Runs on your machine** — Agent Skill, CLI and MCP server; no telemetry. The hosted web app is a separate, no-login service for public links.
 
 ## Set up in one step
 
@@ -18,6 +28,8 @@ Paste this into your AI agent (Claude Code, Codex, Cursor, …):
 > Set up x-reader on this computer by following the official instructions at https://github.com/runesleo/x-reader/blob/main/install.md.
 
 Your agent installs the skill and the CLI, runs the read-only `x-reader doctor` self-check, and reads a first link with you. The steps it follows are in [install.md](./install.md); to do it by hand, see below.
+
+Then paste any link and say: *"Read the original source, and tell me what you actually read and what is still missing."*
 
 ## Install as a plugin
 
@@ -189,7 +201,7 @@ pip install "x-reader @ git+https://github.com/runesleo/x-reader.git"
 Read a URL:
 
 ```bash
-x-reader https://x.com/elonmusk/status/123456
+x-reader https://www.iana.org/help/example-domains --local-only
 ```
 
 Check what is ready and what is missing (read-only; add `--json` for agents):
@@ -203,7 +215,7 @@ Show usage with `x-reader --help`, `x-reader -h`, `x-reader help`, or the bare `
 Get the complete machine-readable UTF-8 payload:
 
 ```bash
-x-reader https://x.com/elonmusk/status/123456 --json
+x-reader https://www.iana.org/help/example-domains --local-only --json
 ```
 
 The existing UnifiedContent fields are preserved, with an additional `receipt` object containing `status`, `reason_code`, `evidence`, `components`, `requested_url`, and `canonical_url`. Inspect `receipt.status` (`PASS`, `PARTIAL`, `FAIL`, or `UNKNOWN`): exit 0 indicates that a payload was returned, not that every source layer was read. Fetch exceptions return machine-readable errors with a `FAIL` receipt and non-zero exit status.
@@ -226,6 +238,24 @@ x-reader login xhs
 ```
 
 By default, local cookies stay local. External cookie forwarding is opt-in only.
+
+### Direct reads and receipt validation
+
+```bash
+x-reader https://example.org/story --local-only --json
+```
+
+Set `X_READER_LOCAL_ONLY=1` for all reads, or use `UniversalReader(local_only=True)` or `await reader.read(url, local_only=True)` in Python. Both MCP tools, `read_url` and `read_batch`, accept `"local_only": true`. A call cannot override an enabled environment or reader setting.
+
+This skips Jina Reader, FxTwitter (including structure probes), the WeChat image proxy and Groq transcription. Network access to the source, platform APIs such as X oEmbed, and browser requests still occur. Direct reads can fail or leave gaps. Check `receipt.status` and `receipt.components` before relying on the content.
+
+The [v1 JSON Schema](./schemas/evidence-receipt.v1.schema.json) describes the nested `receipt` object. The standard-library helper returns a list of structural errors. An empty list means the shape is valid, including for a `FAIL` receipt.
+
+```python
+from x_reader.evidence import validate_evidence_receipt
+
+errors = validate_evidence_receipt(payload["receipt"])
+```
 
 ## Agent Skills in this repo
 
@@ -279,12 +309,16 @@ python3 skills/link-reader/scripts/check_reading_coverage.py --target-id "POST_I
 
 ## MCP Server
 
-Clone and install the MCP extra:
+Clone and install the MCP extra in a virtual environment. On macOS, use a prebuilt cryptography wheel to avoid a long source build. If pip cannot find a compatible wheel, check your Python and macOS versions.
 
 ```bash
 git clone https://github.com/runesleo/x-reader.git
 cd x-reader
-pip install -e ".[mcp]"
+if [ "$(uname -s)" = Darwin ]; then
+    python -m pip install --only-binary=cryptography -e ".[mcp]"
+else
+    python -m pip install -e ".[mcp]"
+fi
 ```
 
 Run directly from a clone:
@@ -381,7 +415,7 @@ from x_reader.reader import UniversalReader
 
 async def main():
     reader = UniversalReader()
-    content = await reader.read("https://example.com")
+    content = await reader.read("https://www.iana.org/help/example-domains", local_only=True)
     print(content.title)
     print(content.content[:200])
 
@@ -400,6 +434,25 @@ Copy `.env.example` to `.env`.
 | `INBOX_FILE` | No | Inbox JSON path |
 | `OUTPUT_DIR` | No | Optional Markdown output directory |
 | `OBSIDIAN_VAULT` | No | Optional Obsidian vault path |
+
+## Roadmap
+
+Let readers paste a link on mobile, the web, the CLI or an AI client and get the original material for reading, saving, export or analysis.
+
+### Now
+
+- [ ] Read a link in a clean environment. On mobile, switch URLs, cancel a wait and retry a failure without displaying or copying a previous result.
+- [ ] Compare the same posts, podcasts and videos across the web, CLI and MCP. Retain source links and distinguish complete, partial, metadata-only and failed reads.
+
+Verify the same revision against these checks. Where a candidate already exists, test it before starting another implementation.
+
+### Next
+
+Check that readers can return to the originals after organizing, saving and exporting multiple sources, then continue with AI analysis.
+
+### Later
+
+Preserve the free local workflow. Validate onboarding, cost and repeat use separately for optional hosting.
 
 ## Architecture
 
@@ -440,6 +493,17 @@ x_reader/
 ## Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=runesleo/x-reader&type=Date)](https://star-history.com/#runesleo/x-reader&Date)
+
+## What's next
+
+- ⭐ If x-reader saves you time, a star helps other people find it.
+- 🐦 Follow [@runes_leo](https://x.com/runes_leo) for updates, demos and new open-source tools.
+- 📣 Release notes and tool updates: [Leo Labs Alpha on Telegram](https://t.me/runesgangalpha)
+- 💬 Discussion: [Leo Labs group on Telegram](https://t.me/runesgang) (join via [@RunesgangGuard_bot](https://t.me/RunesgangGuard_bot) verification, or start at [join.leolabs.me](https://join.leolabs.me))
+- 🧪 Try it without installing: [xreader.leolabs.me/app](https://xreader.leolabs.me/app?utm_source=github_readme_cta)
+- 🌐 More tools, writing and projects: [leolabs.me](https://leolabs.me?utm_source=github_readme_cta)
+
+**Need more than the local tool?** If you want a hosted API, batch reading, shared history, or help wiring x-reader into your own agent or product, email **hello@leolabs.me** with "x-reader" in the subject and a short note on your use case. x-reader itself stays free and MIT-licensed.
 
 ## Author
 

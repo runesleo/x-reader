@@ -2,18 +2,26 @@
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/runesleo/x-reader?style=social)](https://github.com/runesleo/x-reader/stargazers)
+[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/runesleo/x-reader)
+[![runesleo/x-reader MCP server](https://glama.ai/mcp/servers/runesleo/x-reader/badges/score.svg)](https://glama.ai/mcp/servers/runesleo/x-reader)
 
 [English](./README.md)
 
-**给 Agent 一个 URL，剩下的来源读取交给 x-reader。**
+**丢一个链接给你的 AI，拿到原文——并清楚知道哪些没读到。**
 
-x-reader 是给 AI Agent 用的通用内容读取层（Universal Content Reader）。它负责读取 X/Twitter、网页文章、YouTube、Bilibili、播客、微信公众号、小红书、Telegram、RSS 和开放网页，再把结果统一整理成 Agent 可以继续研究、总结和自动化处理的结构化来源内容。
+x-reader 能读取 X/Twitter 帖子（含附带视频）、YouTube、Bilibili、播客、网页文章、微信公众号、小红书、Telegram、RSS 和开放网页，整理成 AI 可以直接使用的结构化原文。如果有一层没读到——没看的视频、登录墙、付费墙试读——它会标成 **PARTIAL**、**FAIL** 或 **UNKNOWN**，不会假装已经读完。
 
-它的差异化不是“再做一个摘要器”，而是 evidence-aware reading：
+<p align="center"><img src="assets/x-reader-hero-demo.gif" alt="粘贴一条带视频的 X 帖子，x-reader 返回帖子正文，并把没读到的部分标为 PARTIAL" width="820"></p>
 
-**搜索摘要不等于原文，推文正文不等于附件视频，视频简介也不等于视频里的口头内容。**
+**[▶ 网页版直接试用，无需安装](https://xreader.leolabs.me/app?utm_source=github_readme)** · **[产品介绍](https://xreader.leolabs.me/zh?utm_source=github_readme)**
 
-如果关键来源层还没读到，x-reader 会把缺口保留下来，而不是假装这次读取已经完成。
+### 为什么用它
+
+- **一个读取层覆盖 10+ 平台**：不用给每个 Agent 工作流单独接爬虫。
+- **读原文，不读摘要**：搜索摘要不等于原文，帖子配文不等于附带视频，视频简介不等于字幕。
+- **每次读取都有证据状态**：`PASS` / `PARTIAL` / `FAIL` / `UNKNOWN`，让 AI 知道哪些结论站得住。
+- **在你自己的电脑上运行**：Agent Skill、命令行和 MCP server，无遥测；网页版是独立的免登录服务，只读公开链接。
 
 ## Evidence Receipt 网页工具
 
@@ -27,7 +35,9 @@ x-reader 是给 AI Agent 用的通用内容读取层（Universal Content Reader�
 
 > 按照 https://github.com/runesleo/x-reader/blob/main/install.md 的官方说明，在这台电脑上安装 x-reader。
 
-它会自己装好 skill 和命令行工具，跑一遍只读的 `x-reader doctor` 自检，再陪你读第一个链接。它照着做的步骤写在 [install.md](./install.md)；想手动装，看下面。产品页：[xreader.leolabs.me](https://xreader.leolabs.me/zh) · [网页版试用](https://xreader.leolabs.me/app)
+它会自己装好 skill 和命令行工具，跑一遍只读的 `x-reader doctor` 自检，再陪你读第一个链接。它照着做的步骤写在 [install.md](./install.md)；想手动装，看下面。
+
+然后丢一个链接，说：*「读一下原文，告诉我你实际读到了什么、还缺什么。」*
 
 ## 作为插件安装
 
@@ -191,7 +201,7 @@ pip install "x-reader @ git+https://github.com/runesleo/x-reader.git"
 读取 URL：
 
 ```bash
-x-reader https://x.com/elonmusk/status/123456
+x-reader https://www.iana.org/help/example-domains --local-only
 ```
 
 检查哪些已就绪、还缺什么（只读；给 Agent 用加 `--json`）：
@@ -203,7 +213,7 @@ x-reader doctor
 完整 JSON：
 
 ```bash
-x-reader https://x.com/elonmusk/status/123456 --json
+x-reader https://www.iana.org/help/example-domains --local-only --json
 ```
 
 批量读取：
@@ -222,6 +232,24 @@ x-reader login xhs
 ```
 
 默认本地 cookie 只留在本机。
+
+### 直接读取与回执校验
+
+```bash
+x-reader https://example.org/story --local-only --json
+```
+
+设置 `X_READER_LOCAL_ONLY=1` 可对所有读取启用此模式。Python 可用 `UniversalReader(local_only=True)` 或 `await reader.read(url, local_only=True)`。MCP 的 `read_url` 和 `read_batch` 均接受 `"local_only": true`。单次调用无法关闭环境变量或读取器已启用的限制。
+
+此模式跳过 Jina Reader、FxTwitter（包括帖子结构探测）、微信图片代理和 Groq 转录。仍会联网访问原站、平台接口（如 X oEmbed），浏览器也可能发出网络请求。直接读取可能失败或缺少部分内容，使用前请检查 `receipt.status` 和 `receipt.components`。
+
+[v1 JSON Schema](./schemas/evidence-receipt.v1.schema.json) 描述返回结果中的 `receipt` 对象。下面的校验函数只依赖标准库，返回结构错误列表。空列表表示格式正确，`FAIL` 回执也可以通过校验。
+
+```python
+from x_reader.evidence import validate_evidence_receipt
+
+errors = validate_evidence_receipt(payload["receipt"])
+```
 
 ## 仓库内的 Agent Skills
 
@@ -275,10 +303,16 @@ python3 skills/link-reader/scripts/check_reading_coverage.py --target-id "POST_I
 
 ## MCP Server
 
+在虚拟环境中安装。macOS 使用 cryptography 预编译包，避免长时间编译。若 pip 找不到兼容包，请先核对 Python 和 macOS 版本。
+
 ```bash
 git clone https://github.com/runesleo/x-reader.git
 cd x-reader
-pip install -e ".[mcp]"
+if [ "$(uname -s)" = Darwin ]; then
+    python -m pip install --only-binary=cryptography -e ".[mcp]"
+else
+    python -m pip install -e ".[mcp]"
+fi
 python mcp_server.py
 ```
 
@@ -364,7 +398,7 @@ from x_reader.reader import UniversalReader
 
 async def main():
     reader = UniversalReader()
-    content = await reader.read("https://example.com")
+    content = await reader.read("https://www.iana.org/help/example-domains", local_only=True)
     print(content.title)
     print(content.content[:200])
 
@@ -383,6 +417,25 @@ asyncio.run(main())
 - `OUTPUT_DIR`
 - `OBSIDIAN_VAULT`
 
+## Roadmap · 路线图
+
+让读者在手机、网页、命令行或 AI 客户端粘贴链接后拿到真实来源，能继续整理、收藏、导出或解读。
+
+### 当前里程碑
+
+- [ ] 从干净环境做一次首读，再在手机端切换链接、取消等待、失败重试。不得显示或复制上一条结果。
+- [ ] 对照 Web、CLI 和 MCP 读取同组图文、播客和视频。区分完整、部分、仅元数据及失败，保留原始链接。
+
+验收使用同一版本的实测结果。已有候选时先核对原件，确认未覆盖的缺口后再开新工作。
+
+### 下一阶段
+
+验证读者能在多来源整理、收藏和导出后回到原始材料，再接 AI 解读。
+
+### 暂缓
+
+免费本地路径保持可用。可选托管服务单独验证接入、使用成本与复用。
+
 ## 架构
 
 ```text
@@ -397,6 +450,17 @@ asyncio.run(main())
     └─ 用户要求分析
         └─ 先确认 source coverage，再分析
 ```
+
+## 接下来
+
+- ⭐ 如果 x-reader 帮你省了时间，点个 Star 能让更多人看到它。
+- 🐦 关注 [@runes_leo](https://x.com/runes_leo)，看更新、演示和新的开源工具。
+- 📣 版本与工具更新：[Telegram 频道 Leo Labs Alpha](https://t.me/runesgangalpha)
+- 💬 交流讨论：[Telegram 群 Leo Labs](https://t.me/runesgang)（入群需先通过 [@RunesgangGuard_bot](https://t.me/RunesgangGuard_bot) 验证，或从 [join.leolabs.me](https://join.leolabs.me) 进入）
+- 🧪 不想安装？直接用网页版：[xreader.leolabs.me/app](https://xreader.leolabs.me/app?utm_source=github_readme_cta)
+- 🌐 更多工具、文章和项目：[leolabs.me](https://leolabs.me?utm_source=github_readme_cta)
+
+**需要本地工具以外的能力？** 如果你想要托管 API、批量读取、历史记录，或者希望把 x-reader 接进自己的 Agent / 产品，可以发邮件到 **hello@leolabs.me**（标题写“x-reader”，简单说明用途），或加商务微信 **LeolabsAI**。x-reader 本身保持免费、MIT 开源。
 
 ## Author / License
 

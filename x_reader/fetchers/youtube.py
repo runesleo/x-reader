@@ -10,15 +10,19 @@ Requires: yt-dlp installed (brew install yt-dlp / pip install yt-dlp)
 Optional: GROQ_API_KEY env var for Whisper transcription
 """
 
-import re
+import asyncio
+import html
+import math
 import os
+import re
 import subprocess
 import tempfile
 from loguru import logger
 from typing import Dict, Any
 from urllib.parse import parse_qs, urlparse
 
-from x_reader.fetchers.jina import fetch_via_jina
+from x_reader.fetchers.jina import fetch_html_page, fetch_via_jina
+from x_reader.routing import is_local_only_enabled
 
 
 _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
@@ -77,10 +81,10 @@ _UNAVAILABLE_TITLES = {
 
 
 def _page_state(video_id: str, title: str, content: str, source_url: str = "") -> str:
-    """How the page Jina read relates to the requested video.
+    """How the fetched page relates to the requested video.
 
-    "ok": a single-video URL whose page (Jina's "URL Source", the page its
-    browser ended on, required) is that video's and carries a video title.
+    "ok": a single-video URL whose final URL identifies the video
+    and whose page carries a video title.
     "unavailable": YouTube's page for a video that is gone, private or
     restricted. "unidentified": anything else (channel, playlist, consent or
     sign-in pages, other videos, no URL Source). A title merely mentioning
@@ -121,7 +125,12 @@ def _extract_video_id(url: str) -> str:
 
 MAX_SUBTITLE_BYTES = 5 * 1024 * 1024
 MAX_INFO_JSON_BYTES = 2 * 1024 * 1024
-_CUE_TIME = re.compile(r"(\d+):(\d{2}):(\d{2})[,.](\d{3})")
+_CUE_TIME = re.compile(r"(?:(\d+):)?([0-5]\d):([0-5]\d)[,.](\d{3})")
+_CUE_MARKUP = re.compile(
+    r"</?(?:b|i|u|c|v|lang|ruby|rt)(?:[.\s][^<>]*)?>"
+    r"|<(?:\d+:)?[0-5]\d:[0-5]\d\.\d{3}>",
+    re.IGNORECASE,
+)
 
 
 def _get_subtitles_via_ytdlp(video_url: str, lang: str = "en") -> dict:
@@ -212,31 +221,104 @@ def _read_info(info_path: str) -> tuple:
 
 
 def _cue_seconds(match: tuple) -> float:
-    h, m, s, ms = (int(x) for x in match)
+    h, m, s, ms = (int(x or 0) for x in match)
     return h * 3600 + m * 60 + s + ms / 1000
 
 
+_INLINE_TIME = re.compile(r"<((?:\d{1,6}:)?\d{2}:\d{2}\.\d{3})>")
+_SOUND = re.compile(r"\[[^\[\]]*\]")
+
+
+def _caption_words(line: str) -> bool:
+    # Unescape after stripping tags so escaped literal text survives.
+    visible = html.unescape(_CUE_MARKUP.sub("", line))
+    visible = _SOUND.sub("", visible).replace("\u200e", "").replace("\u200f", "")
+    return any(c.isalnum() for c in visible)
+
+
+def _cue_intervals(lines, start, end, webvtt, previous_row):
+    """Inline times belong to the entire cue, including wrapped lines."""
+    if not webvtt or not any(_INLINE_TIME.search(line) for line in lines):
+        return [(start, end)] if any(_caption_words(line) for line in lines) else []
+
+    # Exclude an untimed rolling row only when it repeats the adjacent cue.
+    if (previous_row and not _INLINE_TIME.search(lines[0])
+            and html.unescape(_CUE_MARKUP.sub("", lines[0])).strip() == previous_row):
+        lines = lines[1:]
+    payload = " ".join(lines)
+    spans = []
+    left, pos = start, 0
+    for marker in _INLINE_TIME.finditer(payload):
+        match = _CUE_TIME.fullmatch(marker[1])
+        if not match:
+            return []
+        right = _cue_seconds(match.groups())
+        if not left <= right <= end:
+            return []
+        if right > left and _caption_words(payload[pos:marker.start()]):
+            spans.append((left, right))
+        left, pos = right, marker.end()
+    if left < end and _caption_words(payload[pos:]):
+        spans.append((left, end))
+    runs = []
+    for a, b in spans:
+        if runs and a == runs[-1][1]:
+            runs[-1] = (runs[-1][0], b)
+        else:
+            runs.append((a, b))
+    return runs
+
+
 def _parse_srt(filepath: str) -> tuple:
-    """Parse SRT/VTT into clean text plus every cue's (start, end) seconds."""
-    with open(filepath, 'r', encoding='utf-8', errors='replace') as f:
+    """Parse SRT/VTT into clean text plus timing for cues with usable text."""
+    with open(filepath, 'r', encoding='utf-8-sig', errors='replace') as f:
         lines = f.readlines()
 
     text_lines = []
     cues = []
     cue_start = cue_end = None
+    payload = []
+    previous_row, previous_end = None, None
     last_line, last_end = None, None
 
-    for line in lines:
-        line = line.strip()
-        if '-->' in line:
-            times = _CUE_TIME.findall(line)
-            if len(times) >= 2:
-                cue_start, cue_end = _cue_seconds(times[0]), _cue_seconds(times[1])
-                cues.append((cue_start, cue_end))
+    webvtt = bool(lines and re.match(r'^WEBVTT(?:\s|$)', lines[0]))
+    in_header = webvtt
+    # An empty line terminates a cue. A line containing one space is a
+    # YouTube rolling-caption placeholder, not an empty WebVTT line.
+    lines.append("")
+    for raw in lines:
+        line = raw.strip()
+        if in_header:
+            if not line:
+                in_header = False
             continue
-        if not line or line.isdigit():
+        if not line and webvtt and raw.rstrip("\r\n"):
             continue
-        if line.startswith('[') and line.endswith(']'):
+        if not line or '-->' in line:
+            if cue_start is not None:
+                adjacent = previous_end is not None and abs(cue_start - previous_end) <= 0.001
+                cues.extend(_cue_intervals(payload, cue_start, cue_end, webvtt,
+                                           previous_row if adjacent else None))
+                previous_row = html.unescape(_CUE_MARKUP.sub("", payload[-1])).strip() if payload else None
+                previous_end = cue_end
+            payload.clear()
+            cue_start = cue_end = None
+            if not line:
+                continue
+            left, right = line.split('-->', 1)
+            start = _CUE_TIME.fullmatch(left.strip())
+            end = _CUE_TIME.fullmatch(right.split()[0]) if right.strip() else None
+            if start and end:
+                start_s = _cue_seconds(start.groups())
+                end_s = _cue_seconds(end.groups())
+                if end_s > start_s:
+                    cue_start, cue_end = start_s, end_s
+            continue
+        if cue_start is not None:
+            payload.append(line)
+        elif line.isdigit():
+            continue
+        if not _caption_words(line):
             continue
         # Auto-captions repeat the previous line while it rolls into the next
         # cue; the same words after a pause are new speech and are kept.
@@ -251,10 +333,21 @@ def _parse_srt(filepath: str) -> tuple:
     return " ".join(text_lines), cues
 
 
-def cue_coverage(cues: list) -> dict:
+def cue_coverage(cues: list, duration: float | None = None) -> dict:
     """Summarise how subtitle cues cover the timeline: start, end, union and largest gap."""
+    if duration is not None and (isinstance(duration, bool) or not math.isfinite(duration) or duration <= 0):
+        return {}
     merged = []
     for start, end in sorted((float(a), float(b)) for a, b in cues):
+        if not (math.isfinite(start) and math.isfinite(end)) or start < 0:
+            return {}
+        if duration is not None:
+            if start >= duration:
+                continue
+            # Preserve the receipt's mismatch guard before clipping minor overhang.
+            if end > duration * 1.05 + 1:
+                return {}
+            end = min(end, duration)
         if end <= start:
             continue
         if merged and start <= merged[-1][1]:
@@ -264,10 +357,13 @@ def cue_coverage(cues: list) -> dict:
     if not merged:
         return {}
     gaps = [later[0] - earlier[1] for earlier, later in zip(merged, merged[1:])]
+    covered = round(sum(end - start for start, end in merged), 3)
+    if duration is not None:
+        covered = min(covered, duration)
     return {
         "transcript_start_seconds": round(merged[0][0], 3),
         "transcript_end_seconds": round(merged[-1][1], 3),
-        "transcript_covered_seconds": round(sum(end - start for start, end in merged), 3),
+        "transcript_covered_seconds": covered,
         "transcript_max_gap_seconds": round(max(gaps, default=0.0), 3),
     }
 
@@ -386,10 +482,15 @@ async def fetch_youtube(url: str, sub_lang: str = "en") -> Dict[str, Any]:
     video_url = canonical_video_url(url)
     video_id = _extract_video_id(url)
 
-    # Step 1: Get metadata via Jina (fast, always works)
-    jina_data = fetch_via_jina(video_url or url)
-    title = jina_data["title"]
-    page_state = _page_state(video_id, title, jina_data.get("content", ""), jina_data.get("source_url", ""))
+    local_only = is_local_only_enabled()
+    if local_only:
+        page = await asyncio.to_thread(fetch_html_page, video_url or url)
+        source_url = page["url"]
+    else:
+        page = fetch_via_jina(video_url or url)
+        source_url = page.get("source_url", "")
+    title = "" if local_only and page["title"] == source_url else page["title"]
+    page_state = _page_state(video_id, title, page.get("content", ""), source_url)
 
     # Step 2: Try yt-dlp subtitles (with timing, so coverage can be proven).
     # The hosted surface runs no external tools: a hosted read is one process.
@@ -406,7 +507,7 @@ async def fetch_youtube(url: str, sub_lang: str = "en") -> Dict[str, Any]:
     transcript_source = "subtitles" if transcript else ""
 
     # Step 3: No subtitles? Try Whisper transcription
-    if not transcript and video_url_for_tools:
+    if not local_only and not transcript and video_url_for_tools:
         logger.info("No subtitles available, trying Whisper transcription...")
         transcript = _transcribe_via_whisper(video_url_for_tools)
         transcript_source = "whisper" if transcript else ""
@@ -417,13 +518,13 @@ async def fetch_youtube(url: str, sub_lang: str = "en") -> Dict[str, Any]:
         has_transcript = True
     else:
         logger.info("No transcript available, using page description")
-        content = jina_data["content"]
+        content = page["content"]
         has_transcript = False
 
     result = {
         "title": title,
         "description": content,
-        "author": jina_data.get("author", ""),
+        "author": page.get("author", ""),
         "url": url,
         "video_id": video_id,
         "has_transcript": has_transcript,
@@ -433,7 +534,7 @@ async def fetch_youtube(url: str, sub_lang: str = "en") -> Dict[str, Any]:
         "platform": "youtube",
     }
     if transcript_source == "subtitles":
-        result.update(cue_coverage(subs["cues"]))
+        result.update(cue_coverage(subs["cues"], duration=subs["duration"]))
         # yt-dlp's own metadata for the subtitles names the video they belong to.
         result["transcript_video_id"] = subs.get("video_id", "")
     return result

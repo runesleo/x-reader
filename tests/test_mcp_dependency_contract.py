@@ -95,6 +95,8 @@ class McpToolSchemaContractTest(unittest.TestCase):
                     arg: {key: value for key, value in spec.items() if key != "title"}
                     for arg, spec in schema.get("properties", {}).items()
                 }
+                if name in ("read_url", "read_batch"):
+                    self.assertEqual(properties.pop("local_only"), {"type": "boolean", "default": False})
                 self.assertEqual(properties, expected)
                 self.assertEqual(sorted(schema.get("required", [])), sorted(expected))
 
