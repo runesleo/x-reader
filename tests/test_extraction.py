@@ -87,6 +87,15 @@ class Normalization(unittest.TestCase):
     def test_literal_ticks(self):
         self.assertEqual(md("<p><code>`lang`</code></p>"), "`` `lang` ``\n")
 
+
+    def test_code_syntax_comment_span_preserved(self):
+        source = "<pre><code class='language-py'><span class='token comment'># keep comment</span>\nx = 1\n</code></pre>"
+        self.assertEqual(md(source), "```py\n# keep comment\nx = 1\n```\n")
+
+    def test_table_cell_multiple_blocks_separated(self):
+        source = "<table><tr><th>Rule</th></tr><tr><td><p>Allowed</p><p>Denied</p></td></tr></table>"
+        self.assertEqual(md(source), "| Rule |\n| --- |\n| Allowed<br>Denied |\n")
+
     def test_table_pipes_and_ragged_rows(self):
         text = read("05-sensor.html")["markdown"]
         self.assertIn(r"North \| A", text)

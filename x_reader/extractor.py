@@ -68,28 +68,32 @@ def _url(base, value):
         return ""
 
 
-def _hidden(node):
+def _hidden(node, in_code=False):
     if not isinstance(node.tag, str) or node.tag in _SKIP or node.tag.startswith("{"):
         return True
-    return ("hidden" in node.attrib or node.get("aria-hidden", "").lower() == "true"
+    if ("hidden" in node.attrib or node.get("aria-hidden", "").lower() == "true"
             or node.get("role") in {"navigation", "complementary", "banner", "contentinfo", "dialog"}
-            or _HIDDEN.search(node.get("style", ""))
-            or _NOISE.search(node.get("class", "") + " " + node.get("id", "")))
+            or _HIDDEN.search(node.get("style", ""))):
+        return True
+    if in_code:
+        return False
+    return bool(_NOISE.search(node.get("class", "") + " " + node.get("id", "")))
 
 
-def _prune(node, depth=0):
+def _prune(node, depth=0, in_code=False):
     if depth > 180:
         raise ValueError("HTML nesting exceeds rendering budget")
+    child_in_code = in_code or node.tag in ("pre", "code")
     kept = []
     for child in node:
-        if _hidden(child):
+        if _hidden(child, in_code=child_in_code):
             if child.tail:
                 if kept:
                     kept[-1].tail = (kept[-1].tail or "") + child.tail
                 else:
                     node.text = (node.text or "") + child.tail
         else:
-            _prune(child, depth + 1)
+            _prune(child, depth + 1, in_code=child_in_code)
             kept.append(child)
     node[:] = kept
 
@@ -196,11 +200,17 @@ class _Renderer:
         mark = {"strong": "**", "b": "**", "em": "*", "i": "*", "del": "~~"}.get(node.tag)
         return mark + value + mark if mark and value.strip() else value
 
+    def _cell(self, cell):
+        if any(child.tag in _BLOCK for child in cell):
+            text = "\n".join(part for part in self.flow(cell) if part)
+        else:
+            text = self.inline(cell)
+        return text.strip().replace("|", "\\|").replace("\n", "<br>")
+
     def table(self, node):
         rows = []
         for tr in node.iter("tr"):
-            row = [self.inline(c).strip().replace("|", "\\|").replace("\n", "<br>")
-                   for c in tr if c.tag in ("td", "th")]
+            row = [self._cell(c) for c in tr if c.tag in ("td", "th")]
             if row:
                 rows.append(row)
         if not rows:
