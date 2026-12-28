@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><title>Cursor pagination | Cedar Docs</title>
+<meta name="author" content="Ana Moss"><link rel="canonical" href="https://docs.example.org/api/pages">
+<meta property="article:published_time" content="2026-12-04">
+<style>nav { position: sticky } pre { tab-size: 2 }</style></head>
+<body><header class="site-header"><a href="/">Cedar</a><form><input placeholder="Search"></form></header>
+<nav>Guides · Collections · Changes · Client libraries</nav><main><article>
+<h1>Walk a collection once</h1><p>Keep the cursor returned by the previous response. A short page can still have a successor when the server filters deleted records.</p>
+<h2>Stop at a missing cursor</h2><pre><code class="language-python">cursor = None
+while True:
+    page = client.list(after=cursor, limit=80)
+    yield from page.items
+    cursor = page.next
+    if not cursor:
+        break</code></pre>
+<p>Write the cursor beside your last durable row. Read the <a href="/api/limits">limits</a> before running several workers.</p>
+</article><aside>On this page · Stop at a missing cursor</aside></main>
+<footer>Was this helpful? Yes / No</footer></body></html>

@@ -1,0 +1,8 @@
+<!doctype html><title>検索結果の順番</title><main><article lang="ja"><h1>同じ点数の文書を並べる</h1>
+<p>再起動すると、検索結果の三番目と四番目が入れ替わった。スコアの表示を小数点以下六桁にしても同じだった。</p>
+<pre><code class="language-sql">SELECT doc_id, score
+FROM ranked
+ORDER BY score DESC, doc_id ASC
+LIMIT 10;</code></pre>
+<p>二つ目の条件を追加した後、全件を読み直してページ境界の重複を確認した。</p></article>
+<aside>人気の記事</aside></main>

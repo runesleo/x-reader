@@ -196,6 +196,10 @@ Usage:
     x-reader <url1> <url2>      Fetch multiple URLs
     x-reader <url> --local-only Skip third-party reader and transcription services
     x-reader <url> --json       Print complete UnifiedContent and evidence receipt as JSON
+    x-reader URL --format markdown|json|llm-compact
+                                Extract direct HTML without saving to the inbox
+    x-reader --fixture FILE [--format markdown|json|llm-compact]
+                                Read saved HTML offline. Add --help for options
     x-reader --help            Show this help (also -h or help)
     x-reader <podcast-url> --media-preview-seconds 12 --json
                                 Opt-in local ASR of 1-30s; always PARTIAL
@@ -221,6 +225,10 @@ Examples:
         return
 
     args = sys.argv[1:]
+    if any(arg.split("=", 1)[0] in {"--format", "--fixture", "--timeout", "--retries",
+                                     "--backoff", "--threshold", "--cooldown", "--stats"} for arg in args):
+        from x_reader.extract_cli import run_extract
+        return run_extract(args)
     json_output = "--json" in args
     local_only = "--local-only" in args
     args = [arg for arg in args if arg not in ("--json", "--local-only")]

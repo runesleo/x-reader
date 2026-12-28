@@ -11,6 +11,7 @@ authors = [
 keywords = ["agent-skill", "source-reader", "content-reader", "twitter", "video", "rss", "telegram", "bilibili", "xiaohongshu"]
 dependencies = [
     "requests>=2.28",
+    "tokenizers>=0.20,<0.24",
     "feedparser>=6.0",
     "python-dotenv>=1.0",
     "loguru>=0.7",

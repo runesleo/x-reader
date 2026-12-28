@@ -1594,41 +1594,52 @@ class WeChatArticleReadTest(unittest.TestCase):
             (prose * 3 + "</div><div style='position:fixed;top:0;left:0;width:1px;height:1px;box-shadow:0 0 0 3000px #fff'>"
              "</div><div>", None, 0, ["covered_text"]),
         )
-        with sync_playwright() as playwright:
-            try:
-                browser = playwright.chromium.launch()
-            except Exception as error:  # Chromium not downloaded
-                self.skipTest(f"chromium is not available: {error}")
-            try:
-                page = browser.new_page()
-                for body, content, embeds, risks in cases:
-                    page.set_content(f"<html><head></head><body><div id='js_content'>{body}</div></body></html>")
-                    before = page.evaluate("() => document.documentElement.outerHTML")
-                    read = page.evaluate(_WECHAT_ARTICLE_JS)
-                    if content is not None:
-                        self.assertEqual(read["content"], content, body)
-                    self.assertEqual((read["embeds"], read["risks"]), (embeds, risks), body)
-                    self.assertIn(read["content"].split("\n")[0].replace("![image](https://e.test/a.png)", ""),
-                                  read["page_text"], body)  # the whole page's text comes back too
-                    self.assertEqual(page.evaluate("() => document.documentElement.outerHTML"), before, body)
-                page.set_content("<html><head><style>.g::before{content:'Subscribe to continue.'}</style></head>"
-                                 "<body><div id='js_content'><p class='g'>x</p></div></body></html>")
-                self.assertEqual(page.evaluate(_WECHAT_ARTICLE_JS)["risks"], ["generated_text"])  # text made by CSS
-                page.set_content("<html><head><style>.g::after{content:attr(data-note)}</style></head><body>"
-                                 "<div id='js_content'><p class='g' data-note='Sign in to continue.'>x</p></div>"
-                                 "</body></html>")
-                self.assertEqual(page.evaluate(_WECHAT_ARTICLE_JS)["risks"], ["generated_text"])
-                page.set_content("<html><head><style>.c{position:relative}.c::after{content:'';position:absolute;inset:0;"
-                                 "background:#fff}</style></head><body><div id='js_content'><div class='c'>"
-                                 + prose * 3 + "</div></div></body></html>")
-                self.assertEqual(page.evaluate(_WECHAT_ARTICLE_JS)["risks"], ["covered_text"])  # a pseudo-element box
-                page.set_content("<html><head></head><body><div id='js_content' hidden>" + prose + "</div></body></html>")
-                self.assertIn("unrendered_article", page.evaluate(_WECHAT_ARTICLE_JS)["risks"])  # innerText of hidden
-                page.set_content("<html><head></head><body><div id='js_content'>" + prose + "</div>"
-                                 + "<p>Links here</p>" * 30000 + "</body></html>")
-                self.assertFalse(page.evaluate(_WECHAT_ARTICLE_JS)["page_text_complete"])  # the page text cut short
-            finally:
-                browser.close()
+        from contextlib import contextmanager
+
+        @contextmanager
+        def article_page():
+            if os.environ.get("XR_TEST_DOM") == "node":
+                from offline_dom import DOMPage
+                yield DOMPage()
+                return
+            with sync_playwright() as playwright:
+                try:
+                    browser = playwright.chromium.launch()
+                except Exception as error:
+                    self.skipTest(f"chromium is not available: {error}")
+                try:
+                    yield browser.new_page()
+                finally:
+                    browser.close()
+
+        with article_page() as page:
+            for body, content, embeds, risks in cases:
+                page.set_content(f"<html><head></head><body><div id='js_content'>{body}</div></body></html>")
+                before = page.evaluate("() => document.documentElement.outerHTML")
+                read = page.evaluate(_WECHAT_ARTICLE_JS)
+                if content is not None:
+                    self.assertEqual(read["content"], content, body)
+                self.assertEqual((read["embeds"], read["risks"]), (embeds, risks), body)
+                self.assertIn(read["content"].split("\n")[0].replace("![image](https://e.test/a.png)", ""),
+                              read["page_text"], body)  # the whole page's text comes back too
+                self.assertEqual(page.evaluate("() => document.documentElement.outerHTML"), before, body)
+            page.set_content("<html><head><style>.g::before{content:'Subscribe to continue.'}</style></head>"
+                             "<body><div id='js_content'><p class='g'>x</p></div></body></html>")
+            self.assertEqual(page.evaluate(_WECHAT_ARTICLE_JS)["risks"], ["generated_text"])  # text made by CSS
+            page.set_content("<html><head><style>.g::after{content:attr(data-note)}</style></head><body>"
+                             "<div id='js_content'><p class='g' data-note='Sign in to continue.'>x</p></div>"
+                             "</body></html>")
+            self.assertEqual(page.evaluate(_WECHAT_ARTICLE_JS)["risks"], ["generated_text"])
+            page.set_content("<html><head><style>.c{position:relative}.c::after{content:'';position:absolute;inset:0;"
+                             "background:#fff}</style></head><body><div id='js_content'><div class='c'>"
+                             + prose * 3 + "</div></div></body></html>")
+            self.assertEqual(page.evaluate(_WECHAT_ARTICLE_JS)["risks"], ["covered_text"])  # a pseudo-element box
+            page.set_content("<html><head></head><body><div id='js_content' hidden>" + prose + "</div></body></html>")
+            self.assertIn("unrendered_article", page.evaluate(_WECHAT_ARTICLE_JS)["risks"])  # innerText of hidden
+            page.set_content("<html><head></head><body><div id='js_content'>" + prose + "</div>"
+                             + "<p>Links here</p>" * 30000 + "</body></html>")
+            self.assertFalse(page.evaluate(_WECHAT_ARTICLE_JS)["page_text_complete"])  # the page text cut short
+
 
 
 class TelegramRoutingTest(unittest.TestCase):

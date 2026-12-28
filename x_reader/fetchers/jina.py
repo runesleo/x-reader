@@ -2806,7 +2806,7 @@ def _error_heavy(html: str) -> bool:
     return False
 
 
-def _budgeted_parser():
+def _budgeted_parser(*, keep_json_ld=False):
     """An html5lib parser whose tokens, tree and work are counted as it runs.
 
     It also notes every <template> start tag the tokenizer produces, before an
@@ -2848,8 +2848,10 @@ def _budgeted_parser():
                         return super().reparentChildren(newParent)
 
                     def insertText(self, data, insertBefore=None):
-                        if self.name in _UNREAD_TEXT:
-                            return  # script/style bodies are never read; keeping them costs quadratic copies
+                        if self.name in _UNREAD_TEXT and not (
+                                keep_json_ld and self.name == "script" and
+                                self._element.get("type") == "application/ld+json"):
+                            return  # skip executable text; retained metadata uses the same copy budget
                         children = self._element
                         if insertBefore is None or not len(children):
                             current = (children[-1].tail if len(children) else children.text) or ""
@@ -2932,7 +2934,7 @@ def _budgeted_parser():
         saw_template = False
         parse_errors = 0
 
-        def parseError(self, errorcode="XXX-undefined-error", datavars=None):
+        def parseError(self, errorcode="undefined-error", datavars=None):
             # html5lib keeps a tuple per error (and works out its line and
             # column); x-reader only counts them.
             self.parse_errors += 1
