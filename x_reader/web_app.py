@@ -73,6 +73,10 @@ _CANONICAL_WEB_PAGES = {
     "/app": "index.html",
 }
 _WEB_PAGE_ALIASES = {"/": "/en", **{f"{path}/": path for path in _CANONICAL_WEB_PAGES}}
+_WEB_IMAGES = {
+    "/favicon.ico": ("favicon.ico", "image/x-icon"),
+    "/og.png": ("og.png", "image/png"),
+}
 _SITEMAP_XML = (
     '<?xml version="1.0" encoding="UTF-8"?>\n'
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -464,9 +468,11 @@ class EvidenceRequestHandler(BaseHTTPRequestHandler):
             self._headers(200, content_type, len(body))
             self.wfile.write(body)
             return
-        if path == "/favicon.ico":
-            body = _asset_bytes("favicon.ico")
-            self._headers(200, "image/x-icon", len(body))
+        image = _WEB_IMAGES.get(path)
+        if image:
+            filename, content_type = image
+            body = _asset_bytes(filename)
+            self._headers(200, content_type, len(body))
             self.wfile.write(body)
             return
         if path == "/healthz":

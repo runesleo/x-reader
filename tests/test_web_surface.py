@@ -30,6 +30,33 @@ class WebSurfaceProductTest(unittest.TestCase):
             self.assertIn('href="https://github.com/runesleo/x-reader#mcp-server"', html)
             self.assertNotIn("#MCP-Server", html)
 
+    def test_public_pages_share_large_image(self):
+        image = "https://xreader.leolabs.me/og.png"
+        for page, html in (("en", self.en), ("zh", self.zh), ("app", self.app)):
+            with self.subTest(page=page):
+                head = html.split("</head>")[0]
+                self.assertIn(f'property="og:image" content="{image}"', head)
+                self.assertIn('property="og:image:width" content="1200"', head)
+                self.assertIn('property="og:image:height" content="630"', head)
+                self.assertIn('name="twitter:card" content="summary_large_image"', head)
+                self.assertIn(f'name="twitter:image" content="{image}"', head)
+
+    def test_app_install_and_author_links(self):
+        install = self.app.split('<section class="install">')[1].split("</section>")[0]
+        self.assertIn('href="https://github.com/runesleo/x-reader#mcp-server"', install)
+        self.assertIn(">MCP setup</a>", install)
+        footer = self.app.split("<footer")[1].split("</footer>")[0]
+        self.assertIn('href="https://x.com/runes_leo"', footer)
+        self.assertIn("Leo (@runes_leo)", footer)
+        self.assertIn('href="https://leolabs.me"', footer)
+
+    def test_landing_pages_explain_local_reads_and_receipt_schema(self):
+        for html in (self.en, self.zh):
+            bounds = html.split('<ul class="bounds">')[1].split("</ul>")[0]
+            self.assertIn("--local-only", bounds)
+            self.assertIn("local_only", bounds)
+            self.assertIn("schemas/evidence-receipt.v1.schema.json", bounds)
+
     def test_readme_workflow_and_video_links(self):
         root = Path(__file__).resolve().parents[1]
         url = "https://leolabs.me/workflows?utm_source=github&utm_medium=readme&utm_campaign=x-reader"
