@@ -1,0 +1,10 @@
+<!doctype html><title>Runbook · Stream workers</title><div role="main"><h1>Drain a worker</h1>
+<p>Stop accepting new partitions before waiting for the outstanding acknowledgements.</p>
+<pre><code class="language-yaml">worker:
+  draining: true
+  concurrency: 4
+  labels:
+    - archive
+    - delayed</code></pre>
+<table><tr><th>Gauge</th><th>Exit condition</th></tr><tr><td><code>owned</code></td><td>0 partitions</td></tr>
+<tr><td><code>pending</code></td><td>0 writes</td></tr></table><p>Record the final offset before restarting.</p></div>

@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "x-reader direct HTML extraction v1",
+  "type": "object",
+  "required": [
+    "metadata",
+    "posts",
+    "stats",
+    "markdown",
+    "llm-compact"
+  ],
+  "properties": {
+    "metadata": {
+      "type": "object",
+      "required": [
+        "title",
+        "author",
+        "date",
+        "canonical_url",
+        "word_count",
+        "token_estimate"
+      ],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "canonical_url": {
+          "type": "string"
+        },
+        "word_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "token_estimate": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "posts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "author",
+          "date",
+          "url",
+          "text"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "stats": {
+      "type": "object",
+      "required": [
+        "tokenizer",
+        "raw",
+        "markdown",
+        "llm-compact"
+      ],
+      "properties": {
+        "tokenizer": {
+          "const": "whisper-small-multilingual-bpe"
+        },
+        "raw": {
+          "type": "object",
+          "required": [
+            "bytes",
+            "tokens"
+          ],
+          "properties": {
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tokens": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "markdown": {
+          "type": "object",
+          "required": [
+            "bytes",
+            "tokens",
+            "tokens_saved",
+            "token_reduction_pct",
+            "byte_reduction_pct"
+          ],
+          "properties": {
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tokens_saved": {
+              "type": "integer"
+            },
+            "token_reduction_pct": {
+              "type": "number"
+            },
+            "byte_reduction_pct": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "llm-compact": {
+          "type": "object",
+          "required": [
+            "bytes",
+            "tokens",
+            "tokens_saved",
+            "token_reduction_pct",
+            "byte_reduction_pct"
+          ],
+          "properties": {
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tokens_saved": {
+              "type": "integer"
+            },
+            "token_reduction_pct": {
+              "type": "number"
+            },
+            "byte_reduction_pct": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "markdown": {
+      "type": "string"
+    },
+    "llm-compact": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

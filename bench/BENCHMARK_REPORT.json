@@ -1,0 +1,820 @@
+{
+  "python": "3.11.18",
+  "system": "Linux x86_64",
+  "tokenizer": "whisper-small-multilingual-bpe",
+  "rounds": 20,
+  "fixtures": 16,
+  "p50_ms": 1.439,
+  "p95_ms": 27.673,
+  "summary": {
+    "raw": {
+      "bytes": 44329,
+      "tokens": 18580
+    },
+    "markdown": {
+      "bytes": 12797,
+      "tokens": 4337,
+      "byte_reduction_pct": 71.13,
+      "token_reduction_pct": 76.66,
+      "median_token_reduction_pct": 46.75,
+      "preserved": 10,
+      "preservation_pct": 100.0
+    },
+    "llm-compact": {
+      "bytes": 12654,
+      "tokens": 4194,
+      "byte_reduction_pct": 71.45,
+      "token_reduction_pct": 77.43,
+      "median_token_reduction_pct": 48.39,
+      "preserved": 10,
+      "preservation_pct": 100.0
+    },
+    "code_blocks": 10
+  },
+  "rows": [
+    {
+      "file": "01-pagination.html",
+      "sha256": "bc472c9d66b74ba82b4e29885343d2ae3d3d6c8a5315bdce1f959d1180770690",
+      "p50_ms": 1.982,
+      "p95_ms": 2.082,
+      "samples_ns": [
+        2013397,
+        1956954,
+        2103721,
+        1923859,
+        1960084,
+        2082009,
+        1994795,
+        2071223,
+        2010822,
+        1982284,
+        2012142,
+        1927734,
+        1969695,
+        1979707,
+        1943897,
+        1986714,
+        2036253,
+        2060671,
+        1967601,
+        1974347
+      ],
+      "raw": {
+        "bytes": 1166,
+        "tokens": 429
+      },
+      "code_blocks": 1,
+      "markdown": {
+        "bytes": 492,
+        "tokens": 166,
+        "tokens_saved": 263,
+        "token_reduction_pct": 61.31,
+        "byte_reduction_pct": 57.8,
+        "preserved": 1
+      },
+      "llm-compact": {
+        "bytes": 488,
+        "tokens": 162,
+        "tokens_saved": 267,
+        "token_reduction_pct": 62.24,
+        "byte_reduction_pct": 58.15,
+        "preserved": 1
+      }
+    },
+    {
+      "file": "02-rain.html",
+      "sha256": "418bead33420caa5ad4aec0e4cbd923f50066e3657931adc8f551c1f410aa451",
+      "p50_ms": 1.506,
+      "p95_ms": 1.665,
+      "samples_ns": [
+        1607817,
+        1605413,
+        1725910,
+        1591320,
+        1488687,
+        1505987,
+        1495597,
+        1562528,
+        1479226,
+        1528834,
+        1498072,
+        1633444,
+        1504891,
+        1502080,
+        1526417,
+        1493669,
+        1504170,
+        1480445,
+        1665153,
+        1531013
+      ],
+      "raw": {
+        "bytes": 986,
+        "tokens": 379
+      },
+      "code_blocks": 0,
+      "markdown": {
+        "bytes": 342,
+        "tokens": 111,
+        "tokens_saved": 268,
+        "token_reduction_pct": 70.71,
+        "byte_reduction_pct": 65.31,
+        "preserved": 0
+      },
+      "llm-compact": {
+        "bytes": 339,
+        "tokens": 108,
+        "tokens_saved": 271,
+        "token_reduction_pct": 71.5,
+        "byte_reduction_pct": 65.62,
+        "preserved": 0
+      }
+    },
+    {
+      "file": "03-queue.html",
+      "sha256": "ba1f43f751bf9a0eee943c45319df9d387ceb15ac30d73202a2ae7a08e051162",
+      "p50_ms": 1.471,
+      "p95_ms": 1.91,
+      "samples_ns": [
+        1431642,
+        1377325,
+        1909910,
+        1481798,
+        1643071,
+        1471308,
+        1527101,
+        1458893,
+        1445007,
+        1434817,
+        1436042,
+        1388998,
+        1759316,
+        1581913,
+        1562433,
+        1603805,
+        2440317,
+        1467613,
+        1451644,
+        1566106
+      ],
+      "raw": {
+        "bytes": 819,
+        "tokens": 373
+      },
+      "code_blocks": 1,
+      "markdown": {
+        "bytes": 436,
+        "tokens": 206,
+        "tokens_saved": 167,
+        "token_reduction_pct": 44.77,
+        "byte_reduction_pct": 46.76,
+        "preserved": 1
+      },
+      "llm-compact": {
+        "bytes": 431,
+        "tokens": 201,
+        "tokens_saved": 172,
+        "token_reduction_pct": 46.11,
+        "byte_reduction_pct": 47.37,
+        "preserved": 1
+      }
+    },
+    {
+      "file": "04-thread.html",
+      "sha256": "55293a2838b7907b748fa67797a653f4e81c9cef4ddaee58ca680118503b14b1",
+      "p50_ms": 2.122,
+      "p95_ms": 3.187,
+      "samples_ns": [
+        2243410,
+        2097046,
+        3187122,
+        2088913,
+        2070245,
+        2187815,
+        2091622,
+        2169959,
+        2193754,
+        2981420,
+        2191265,
+        2143405,
+        3229813,
+        2074541,
+        2045991,
+        2069227,
+        2122021,
+        2216653,
+        2103878,
+        2095712
+      ],
+      "raw": {
+        "bytes": 1229,
+        "tokens": 520
+      },
+      "code_blocks": 0,
+      "markdown": {
+        "bytes": 461,
+        "tokens": 207,
+        "tokens_saved": 313,
+        "token_reduction_pct": 60.19,
+        "byte_reduction_pct": 62.49,
+        "preserved": 0
+      },
+      "llm-compact": {
+        "bytes": 456,
+        "tokens": 202,
+        "tokens_saved": 318,
+        "token_reduction_pct": 61.15,
+        "byte_reduction_pct": 62.9,
+        "preserved": 0
+      }
+    },
+    {
+      "file": "05-sensor.html",
+      "sha256": "4cc3824dcda706d90eac0655e5e7f999d69da10ef54161bb0dae1f40f6bea5b1",
+      "p50_ms": 1.595,
+      "p95_ms": 1.752,
+      "samples_ns": [
+        1643155,
+        1724023,
+        1588406,
+        1751666,
+        1536231,
+        1560706,
+        1655594,
+        1595073,
+        1600934,
+        1555470,
+        1573196,
+        1704078,
+        5595534,
+        1521291,
+        1688652,
+        1545976,
+        1560345,
+        1524899,
+        1693071,
+        1688608
+      ],
+      "raw": {
+        "bytes": 624,
+        "tokens": 269
+      },
+      "code_blocks": 0,
+      "markdown": {
+        "bytes": 401,
+        "tokens": 139,
+        "tokens_saved": 130,
+        "token_reduction_pct": 48.33,
+        "byte_reduction_pct": 35.74,
+        "preserved": 0
+      },
+      "llm-compact": {
+        "bytes": 397,
+        "tokens": 135,
+        "tokens_saved": 134,
+        "token_reduction_pct": 49.81,
+        "byte_reduction_pct": 36.38,
+        "preserved": 0
+      }
+    },
+    {
+      "file": "06-fences.html",
+      "sha256": "d13ffa0d21e581a9a107c616427b220b61bcad9b7e2eefd67ae30e0422c6f1ff",
+      "p50_ms": 1.339,
+      "p95_ms": 1.593,
+      "samples_ns": [
+        1380722,
+        1336272,
+        1419826,
+        1327365,
+        1506123,
+        1308756,
+        1514139,
+        1593230,
+        1304333,
+        1456474,
+        1302485,
+        1329468,
+        7033013,
+        1509269,
+        1296317,
+        1498700,
+        1493324,
+        1338892,
+        1308836,
+        1314143
+      ],
+      "raw": {
+        "bytes": 637,
+        "tokens": 253
+      },
+      "code_blocks": 2,
+      "markdown": {
+        "bytes": 391,
+        "tokens": 154,
+        "tokens_saved": 99,
+        "token_reduction_pct": 39.13,
+        "byte_reduction_pct": 38.62,
+        "preserved": 2
+      },
+      "llm-compact": {
+        "bytes": 387,
+        "tokens": 150,
+        "tokens_saved": 103,
+        "token_reduction_pct": 40.71,
+        "byte_reduction_pct": 39.25,
+        "preserved": 2
+      }
+    },
+    {
+      "file": "07-bike.html",
+      "sha256": "b33cbe164368bda23c2a71c4280dfb85b84b26e870dd962d320c2304b6c77eb1",
+      "p50_ms": 1.229,
+      "p95_ms": 1.429,
+      "samples_ns": [
+        1349995,
+        1229233,
+        1263353,
+        1190748,
+        1205563,
+        1429348,
+        1289504,
+        1273500,
+        1352369,
+        1214188,
+        1359031,
+        1211522,
+        2016422,
+        1211349,
+        1210987,
+        1205724,
+        1230429,
+        1351211,
+        1202933,
+        1207944
+      ],
+      "raw": {
+        "bytes": 555,
+        "tokens": 211
+      },
+      "code_blocks": 0,
+      "markdown": {
+        "bytes": 404,
+        "tokens": 138,
+        "tokens_saved": 73,
+        "token_reduction_pct": 34.6,
+        "byte_reduction_pct": 27.21,
+        "preserved": 0
+      },
+      "llm-compact": {
+        "bytes": 399,
+        "tokens": 133,
+        "tokens_saved": 78,
+        "token_reduction_pct": 36.97,
+        "byte_reduction_pct": 28.11,
+        "preserved": 0
+      }
+    },
+    {
+      "file": "08-search.html",
+      "sha256": "fb723957567dbfb469ec6dfd7b21ad9e9132441d71b2c1e690d11b8ffddaeeda",
+      "p50_ms": 0.979,
+      "p95_ms": 1.136,
+      "samples_ns": [
+        974401,
+        1114962,
+        1232361,
+        1006305,
+        969032,
+        1023502,
+        1135788,
+        978736,
+        985720,
+        961248,
+        984528,
+        975103,
+        1050717,
+        949137,
+        990785,
+        957413,
+        956200,
+        943634,
+        1118459,
+        977396
+      ],
+      "raw": {
+        "bytes": 561,
+        "tokens": 221
+      },
+      "code_blocks": 1,
+      "markdown": {
+        "bytes": 385,
+        "tokens": 146,
+        "tokens_saved": 75,
+        "token_reduction_pct": 33.94,
+        "byte_reduction_pct": 31.37,
+        "preserved": 1
+      },
+      "llm-compact": {
+        "bytes": 382,
+        "tokens": 143,
+        "tokens_saved": 78,
+        "token_reduction_pct": 35.29,
+        "byte_reduction_pct": 31.91,
+        "preserved": 1
+      }
+    },
+    {
+      "file": "09-deploy.html",
+      "sha256": "710fce69813b9c7b359f2dcbb15e88c687165aa19656fd2d6c76100c1f51ca78",
+      "p50_ms": 1.497,
+      "p95_ms": 2.316,
+      "samples_ns": [
+        1497208,
+        1510543,
+        1520523,
+        1573054,
+        1463533,
+        1487307,
+        1475054,
+        2315798,
+        1440109,
+        1449261,
+        1430036,
+        1618391,
+        1605049,
+        1598295,
+        2391556,
+        1608735,
+        1462351,
+        1470816,
+        1438822,
+        1615580
+      ],
+      "raw": {
+        "bytes": 714,
+        "tokens": 275
+      },
+      "code_blocks": 2,
+      "markdown": {
+        "bytes": 429,
+        "tokens": 166,
+        "tokens_saved": 109,
+        "token_reduction_pct": 39.64,
+        "byte_reduction_pct": 39.92,
+        "preserved": 2
+      },
+      "llm-compact": {
+        "bytes": 423,
+        "tokens": 160,
+        "tokens_saved": 115,
+        "token_reduction_pct": 41.82,
+        "byte_reduction_pct": 40.76,
+        "preserved": 2
+      }
+    },
+    {
+      "file": "10-interview.html",
+      "sha256": "550122d4a53bbec497ac852754cff17ea4d136751480153b2550b03fe9eaedf9",
+      "p50_ms": 1.332,
+      "p95_ms": 1.493,
+      "samples_ns": [
+        2164478,
+        1305749,
+        1476575,
+        1278684,
+        1492599,
+        1418026,
+        1304667,
+        1335572,
+        1418654,
+        1441863,
+        1420923,
+        1272463,
+        1326463,
+        1317207,
+        1331888,
+        1314041,
+        1491209,
+        1467501,
+        1319714,
+        1284451
+      ],
+      "raw": {
+        "bytes": 629,
+        "tokens": 220
+      },
+      "code_blocks": 0,
+      "markdown": {
+        "bytes": 371,
+        "tokens": 122,
+        "tokens_saved": 98,
+        "token_reduction_pct": 44.55,
+        "byte_reduction_pct": 41.02,
+        "preserved": 0
+      },
+      "llm-compact": {
+        "bytes": 364,
+        "tokens": 115,
+        "tokens_saved": 105,
+        "token_reduction_pct": 47.73,
+        "byte_reduction_pct": 42.13,
+        "preserved": 0
+      }
+    },
+    {
+      "file": "11-legacy-thread.html",
+      "sha256": "ce88f0dd9f84fdf35cc013339969b81027a7628726e496254c63f251ab4f8662",
+      "p50_ms": 1.346,
+      "p95_ms": 1.494,
+      "samples_ns": [
+        1418336,
+        1540853,
+        1494428,
+        1345777,
+        1333349,
+        1378946,
+        1469552,
+        1298947,
+        1345652,
+        1365065,
+        1350643,
+        1310439,
+        1382029,
+        1431209,
+        1319753,
+        1338685,
+        1328003,
+        1336187,
+        1491611,
+        1327316
+      ],
+      "raw": {
+        "bytes": 786,
+        "tokens": 357
+      },
+      "code_blocks": 0,
+      "markdown": {
+        "bytes": 271,
+        "tokens": 132,
+        "tokens_saved": 225,
+        "token_reduction_pct": 63.03,
+        "byte_reduction_pct": 65.52,
+        "preserved": 0
+      },
+      "llm-compact": {
+        "bytes": 268,
+        "tokens": 129,
+        "tokens_saved": 228,
+        "token_reduction_pct": 63.87,
+        "byte_reduction_pct": 65.9,
+        "preserved": 0
+      }
+    },
+    {
+      "file": "12-runbook.html",
+      "sha256": "8bf5029a2c60e065ee89047230a13777b352cc87e8cbf433d878a0639fa71f64",
+      "p50_ms": 1.364,
+      "p95_ms": 1.56,
+      "samples_ns": [
+        1301445,
+        1368687,
+        1364163,
+        1432646,
+        1304353,
+        1311560,
+        1374700,
+        1559949,
+        1336258,
+        1361165,
+        1337727,
+        1506328,
+        1430068,
+        1764437,
+        1409649,
+        1463867,
+        1292784,
+        1328482,
+        1297952,
+        1480533
+      ],
+      "raw": {
+        "bytes": 542,
+        "tokens": 208
+      },
+      "code_blocks": 1,
+      "markdown": {
+        "bytes": 332,
+        "tokens": 114,
+        "tokens_saved": 94,
+        "token_reduction_pct": 45.19,
+        "byte_reduction_pct": 38.75,
+        "preserved": 1
+      },
+      "llm-compact": {
+        "bytes": 328,
+        "tokens": 110,
+        "tokens_saved": 98,
+        "token_reduction_pct": 47.12,
+        "byte_reduction_pct": 39.48,
+        "preserved": 1
+      }
+    },
+    {
+      "file": "13-corrections.html",
+      "sha256": "f2011fb9fd02d26f24c67ae400cc3ea7ea8983f5dbce7fba77710a67d7d68ca2",
+      "p50_ms": 1.313,
+      "p95_ms": 1.419,
+      "samples_ns": [
+        1416690,
+        1370990,
+        1267521,
+        1265689,
+        1383179,
+        1411208,
+        1351858,
+        1363652,
+        1398153,
+        1419173,
+        1259076,
+        1270040,
+        1251524,
+        1302502,
+        1291273,
+        1281187,
+        1455446,
+        1412007,
+        1312865,
+        1282478
+      ],
+      "raw": {
+        "bytes": 797,
+        "tokens": 287
+      },
+      "code_blocks": 0,
+      "markdown": {
+        "bytes": 269,
+        "tokens": 76,
+        "tokens_saved": 211,
+        "token_reduction_pct": 73.52,
+        "byte_reduction_pct": 66.25,
+        "preserved": 0
+      },
+      "llm-compact": {
+        "bytes": 267,
+        "tokens": 74,
+        "tokens_saved": 213,
+        "token_reduction_pct": 74.22,
+        "byte_reduction_pct": 66.5,
+        "preserved": 0
+      }
+    },
+    {
+      "file": "14-rtl.html",
+      "sha256": "5e24cb9d098b093aea52a0f6e66a77e766f6382393b149e79ff70831f446b6b1",
+      "p50_ms": 1.143,
+      "p95_ms": 1.295,
+      "samples_ns": [
+        1140259,
+        1271768,
+        1242018,
+        1154114,
+        1117088,
+        1164996,
+        1294963,
+        1146957,
+        1172390,
+        1131606,
+        1337471,
+        1114189,
+        1152568,
+        1139942,
+        1143115,
+        1125049,
+        1121119,
+        1133223,
+        1144401,
+        1129490
+      ],
+      "raw": {
+        "bytes": 698,
+        "tokens": 267
+      },
+      "code_blocks": 0,
+      "markdown": {
+        "bytes": 381,
+        "tokens": 138,
+        "tokens_saved": 129,
+        "token_reduction_pct": 48.31,
+        "byte_reduction_pct": 45.42,
+        "preserved": 0
+      },
+      "llm-compact": {
+        "bytes": 379,
+        "tokens": 136,
+        "tokens_saved": 131,
+        "token_reduction_pct": 49.06,
+        "byte_reduction_pct": 45.7,
+        "preserved": 0
+      }
+    },
+    {
+      "file": "15-stream.html",
+      "sha256": "c960c0a7fc648cb6b200c40103de4f07b4f8b993359a832a6f9ab3891e4d0d5f",
+      "p50_ms": 1.252,
+      "p95_ms": 2.017,
+      "samples_ns": [
+        1208109,
+        1278347,
+        1234020,
+        1366614,
+        1239392,
+        1289734,
+        1251582,
+        1231470,
+        1213943,
+        1240659,
+        1236060,
+        1376017,
+        2016927,
+        1251077,
+        1361778,
+        1265510,
+        1210572,
+        1264257,
+        1402185,
+        2129987
+      ],
+      "raw": {
+        "bytes": 665,
+        "tokens": 235
+      },
+      "code_blocks": 2,
+      "markdown": {
+        "bytes": 482,
+        "tokens": 169,
+        "tokens_saved": 66,
+        "token_reduction_pct": 28.09,
+        "byte_reduction_pct": 27.52,
+        "preserved": 2
+      },
+      "llm-compact": {
+        "bytes": 477,
+        "tokens": 164,
+        "tokens_saved": 71,
+        "token_reduction_pct": 30.21,
+        "byte_reduction_pct": 28.27,
+        "preserved": 2
+      }
+    },
+    {
+      "file": "16-x-reader.html",
+      "sha256": "a44c855d3412e6b51c6397b04a2879c0860aa8c62e179c1bbc18e7b445ff04a2",
+      "p50_ms": 27.884,
+      "p95_ms": 31.426,
+      "samples_ns": [
+        27823284,
+        28070722,
+        27875484,
+        28794341,
+        31425791,
+        39973179,
+        27883519,
+        28646135,
+        27981661,
+        27663980,
+        28445084,
+        28225621,
+        27925729,
+        27880713,
+        27681362,
+        27843752,
+        27672887,
+        28174982,
+        27572904,
+        27429910
+      ],
+      "raw": {
+        "bytes": 32921,
+        "tokens": 14076
+      },
+      "code_blocks": 0,
+      "markdown": {
+        "bytes": 6950,
+        "tokens": 2153,
+        "tokens_saved": 11923,
+        "token_reduction_pct": 84.7,
+        "byte_reduction_pct": 78.89,
+        "preserved": 0
+      },
+      "llm-compact": {
+        "bytes": 6869,
+        "tokens": 2072,
+        "tokens_saved": 12004,
+        "token_reduction_pct": 85.28,
+        "byte_reduction_pct": 79.13,
+        "preserved": 0
+      }
+    }
+  ]
+}

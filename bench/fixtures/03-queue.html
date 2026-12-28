@@ -1,0 +1,10 @@
+<!doctype html><html lang="zh"><head><title>队列里的重复消息</title><meta name="author" content="陈琪"></head>
+<body><nav>首页 开发手记 归档</nav><article><h1>同一笔订单为什么出现两次？</h1>
+<time datetime="2026-12-11">12 月 11 日</time>
+<p>消费端写完数据库，确认消息前进程退出了。队列再次投递时，日志里出现了两个不同的请求编号。</p>
+<h2>把唯一性留给数据库</h2>
+<pre><code class="language-sql">INSERT INTO receipts (order_id, amount)
+VALUES (42, 18)
+ON CONFLICT (order_id) DO NOTHING;</code></pre>
+<p>请求编号会变，<code>order_id</code> 却不变。重放同一批消息后，付款记录仍然只有一条。🧾</p>
+<div class="newsletter">订阅每周工程笔记</div></article><footer>更多文章</footer></body></html>

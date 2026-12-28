@@ -1,0 +1,10 @@
+<!doctype html><title>Deploy guide | Birch</title><base href="https://docs.example.net/guides/">
+<div role="navigation">Overview Quick start Tutorial Reference</div>
+<main><h1>Preview a static site</h1><p>Build into a fresh directory to catch files that disappeared from the source tree.</p>
+<ol start="2"><li>Export the current tree.</li><li>Compare it with <a href="../reference/files">the file manifest</a>.</li></ol>
+<pre><code class="language-sh">mkdir -p build
+cp -R public/. build/
+find build -type f | sort</code></pre>
+<h2>Review the difference</h2><pre><code class="language-diff">-build/guide/v1.html
++build/guide/v2.html</code></pre>
+<p>Keep the old path as a redirect for bookmarked pages.</p></main>

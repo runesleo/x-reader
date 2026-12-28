@@ -1,0 +1,13 @@
+<!doctype html><title>Testing a Markdown importer</title><nav>Editor · Plugins · Changelog</nav>
+<main><h1>Round-trip a fenced sample</h1><p>Copy this entire input into the editor. After saving, inspect the raw data instead of the preview.</p>
+<pre class="language-markdown"><code># Demo
+
+```js
+if (a &lt; b) {
+  report("&amp;");
+}
+```</code></pre>
+<p>The second line must stay empty. The importer should return <code>`js`</code> as the language label without the quotes.</p>
+<pre><code class="lang-js"><span>const</span> tree = parse(input);
+assert.equal(tree.children[1].lang, "js");</code></pre>
+<aside>Join the beta</aside></main>

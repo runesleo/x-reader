@@ -1,0 +1,9 @@
+<!doctype html><title>Parsing events • Toolkit</title><article><header><h1>Read a stream without losing the last line</h1></header>
+<p>A producer that exits early can leave a final record without a newline. Try both records below with the final delimiter removed.</p>
+<pre><code class="language-jsonl">{"id":7,"city":"Łódź"}
+{"id":8,"city":"台南"}</code></pre>
+<p>The iterator also returns the unterminated line. Skip a blank line before decoding.</p>
+<pre><code class="language-python">for line in source:
+    if line.strip():
+        yield json.loads(line)</code></pre>
+<p>Measure offsets in bytes if another process will seek into the file.</p></article>
