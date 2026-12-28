@@ -114,22 +114,26 @@ class HttpFixtureSmokeTest(unittest.TestCase):
             server.server_close()
             thread.join(timeout=2)
 
-    def test_favicon_is_served(self):
-        expected = files("x_reader.web").joinpath("favicon.ico").read_bytes()
+    def test_public_images_are_served(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), EvidenceRequestHandler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
+        conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
         try:
-            conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
-            conn.request("GET", "/favicon.ico")
-            response = conn.getresponse()
-            body = response.read()
-            self.assertEqual(response.status, 200)
-            self.assertEqual(response.getheader("Content-Type"), "image/x-icon")
-            self.assertTrue(body.startswith(b"\x00\x00\x01\x00"))
-            self.assertEqual(body, expected)
-            conn.close()
+            for name, content_type, signature in (
+                ("favicon.ico", "image/x-icon", b"\x00\x00\x01\x00"),
+                ("og.png", "image/png", b"\x89PNG\r\n\x1a\n"),
+            ):
+                with self.subTest(name=name):
+                    conn.request("GET", "/" + name)
+                    response = conn.getresponse()
+                    body = response.read()
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(response.getheader("Content-Type"), content_type)
+                    self.assertTrue(body.startswith(signature))
+                    self.assertEqual(body, files("x_reader.web").joinpath(name).read_bytes())
         finally:
+            conn.close()
             server.shutdown()
             server.server_close()
             thread.join(timeout=2)
