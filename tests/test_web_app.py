@@ -11,6 +11,22 @@ class WebAppPolicyTest(unittest.TestCase):
         self.assertEqual(detect_platform("https://youtu.be/abcdefghijk"), "youtube")
         self.assertEqual(detect_platform("https://example.com/a"), "generic")
 
+    def test_mixed_case_scheme_preserves_host(self):
+        self.assertEqual(normalize_input_url("HTTPS://X.com/a/status/1"), "https://x.com/a/status/1")
+
+    def test_invalid_url_rejected_before_validation(self):
+        for url in ("ftp://example.org/file", "https://example.org/\ud800", "https://[broken"):
+            with self.subTest(url=url), self.assertRaises(HostedPolicyError):
+                read_public_url(url, validator=lambda _: self.fail("unexpected DNS validation"))
+
+    def test_malformed_cli_json_still_returns_a_failure_receipt(self):
+        for code, reason in ((0, "invalid_cli_output"), (1, "source_fetch_failed")):
+            with self.subTest(code=code):
+                proc = subprocess.CompletedProcess([], code, "[" * 2000 + "]" * 2000, "")
+                result = read_public_url("example.org", runner=lambda _: proc, validator=lambda url: url)
+                self.assertEqual(result["receipt"]["status"], "FAIL")
+                self.assertEqual(result["receipt"]["reason_code"], reason)
+
     def test_rejects_credential_bearing_url(self):
         with self.assertRaises(HostedPolicyError):
             normalize_input_url("https://user:pass@example.com/")

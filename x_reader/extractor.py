@@ -115,6 +115,11 @@ def _article_data(root):
     return {}
 
 
+def _ld_string(value):
+    # json.loads accepts escaped lone surrogates that cannot be emitted as UTF-8.
+    return isinstance(value, str) and not re.search(r"[\ud800-\udfff]", value)
+
+
 def _metadata(root, url):
     meta = {x.get("name", x.get("property", "")).lower(): _flat(x.get("content", ""))
             for x in root.iter("meta")}
@@ -123,14 +128,14 @@ def _metadata(root, url):
     names = []
     for person in author if isinstance(author, list) else [author]:
         name = person.get("name") if isinstance(person, dict) else person
-        if isinstance(name, str):
+        if _ld_string(name):
             names.append(name)
     base = _url(url, next((n.get("href") for n in root.iter("base") if n.get("href")), "")) or url
     canonical = next((n.get("href") for n in root.iter("link")
                       if "canonical" in n.get("rel", "").lower().split()), "")
 
     def field(key):
-        return _flat(ld[key]) if isinstance(ld.get(key), str) else ""
+        return _flat(ld[key]) if _ld_string(ld.get(key)) else ""
 
     return base, {
         "title": meta.get("og:title") or field("headline") or _text(root.find(".//title")),
@@ -209,7 +214,8 @@ class _Renderer:
 
     def table(self, node):
         rows = []
-        for tr in node.iter("tr"):
+        # HTML5 groups rows under thead/tbody/tfoot. Nested tables render in _cell.
+        for tr in node.iterfind("./*/tr"):
             row = [self._cell(c) for c in tr if c.tag in ("td", "th")]
             if row:
                 rows.append(row)
@@ -271,6 +277,30 @@ def _byline(root):
     return name, (stamp.get("datetime") or _text(stamp)) if stamp is not None else ""
 
 
+def _permalink(post, body, base):
+    # Quoted links in tweetText identify a different post. Prefer the timestamp
+    # link, retaining the first standalone permalink for older snapshots.
+    body_links = set(body.iter("a"))
+    fallback = ("", None)
+    for anchor in post.iter("a"):
+        if anchor in body_links:
+            continue
+        link = _url(base, anchor.get("href"))
+        if not link:
+            continue
+        parts = urlsplit(link)
+        if parts.hostname and parts.hostname.lower().removeprefix("www.") not in (
+                "x.com", "twitter.com", "mobile.twitter.com", "mobile.x.com"):
+            continue
+        match = re.search(r"/status/([0-9]+)(?:/|$)", parts.path)
+        if match:
+            if anchor.find(".//time") is not None:
+                return link, match[1]
+            if not fallback[0]:
+                fallback = link, match[1]
+    return fallback
+
+
 def _thread(root, renderer):
     seen = set()
     for post in root.iter("article"):
@@ -281,16 +311,14 @@ def _thread(root, renderer):
             body = next((n for n in post.iter() if "tweet-text" in n.get("class", "").split()), None)
         if body is None:
             continue
-        href = next((a.get("href") for a in post.iter("a") if re.search(r"/status/\d+", a.get("href", ""))), "")
-        link = _url(renderer.base, href)
-        identity = re.search(r"/status/(\d+)", link)
-        if identity and identity[1] in seen:
+        link, identity = _permalink(post, body, renderer.base)
+        if identity in seen:
             continue
         author, date = _byline(post)
         text = "\n\n".join(renderer.flow(body))
         if text:
             if identity:
-                seen.add(identity[1])
+                seen.add(identity)
             yield dict(author=author, date=date, url=link, text=text)
 
 

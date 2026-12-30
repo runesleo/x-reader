@@ -137,6 +137,30 @@ class Normalization(unittest.TestCase):
         self.assertEqual(len(posts), 2)
         self.assertIn("离线地图", posts[1]["text"])
 
+    def test_nested_table_rows_stay_in_their_own_cell(self):
+        text = md("<table><tr><td>outer<table><tr><td>inner</td></tr></table></td></tr></table>")
+        self.assertEqual(text.count("inner"), 1)
+        self.assertEqual(len(text.splitlines()), 2)
+
+    def test_broken_json_ld_strings_do_not_break_utf8_output(self):
+        html = (r'<script type="application/ld+json">{"@type":"Article","headline":"\ud800",'
+                r'"author":["Ada","\udc00"],"datePublished":"2026-12-30"}</script><p>body</p>')
+        doc = extract_html(html)
+        json.dumps(doc, ensure_ascii=False).encode("utf-8")
+        self.assertEqual(doc["metadata"]["author"], "Ada")
+        self.assertEqual(doc["metadata"]["date"], "2026-12-30")
+        self.assertEqual(doc["markdown"], "body\n")
+
+    def test_linked_status_is_not_the_posts_identity(self):
+        html = ('<article class="tweet"><p class="tweet-text">See <a href="/a/status/1">this</a></p>'
+                '<a href="/b/status/2"><time>today</time></a></article>'
+                '<article class="tweet"><a href="/a/status/1">original</a>'
+                '<p class="tweet-text">First post</p></article>')
+        doc = extract_html(html, "https://x.com/")
+        self.assertEqual([p["url"] for p in doc["posts"]],
+                         ["https://x.com/b/status/2", "https://x.com/a/status/1"])
+        self.assertIn("[this](https://x.com/a/status/1)", doc["markdown"])
+
     def test_exact_counts(self):
         self.assertEqual(count_tokens("Hello, world!"), 4)
         self.assertEqual(count_tokens("你好！"), 4)

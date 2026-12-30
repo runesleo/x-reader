@@ -32,6 +32,37 @@ class FetchTest(unittest.TestCase):
         self.assertEqual(self.sleep.call_args_list, [call(0.25), call(0.5)])
         self.request.assert_called_with(URL, 3, headers=jina.DIRECT_HEADERS)
 
+    def test_retry_after_seconds_and_http_date(self):
+        self.request.side_effect = [
+            response(429, **{"Retry-After": " 4 "}),
+            response(503, **{"Retry-After": "Thu, 01 Jan 1970 00:01:45 GMT"}),
+            response(200),
+        ]
+        with patch("time.time", return_value=100):
+            self.client.fetch(URL)
+        self.assertEqual(self.sleep.call_args_list, [call(4), call(5)])
+
+    def test_long_retry_after_stops_instead_of_retrying_early(self):
+        for delay in ("31", "9" * 5000):
+            with self.subTest(delay=delay[:3]):
+                self.request.side_effect = [response(429, **{"Retry-After": delay}), response(200)]
+                with self.assertRaises(HTTPStatusError) as raised:
+                    self.client.fetch(URL)
+                self.assertEqual(raised.exception.status, 429)
+                self.sleep.assert_not_called()
+        self.assertEqual(self.request.call_count, 2)
+        with self.assertRaises(CircuitOpen):
+            self.client.fetch(URL)
+
+    def test_bad_or_expired_retry_after_keeps_backoff(self):
+        self.request.side_effect = [
+            response(429, **{"Retry-After": "invalid"}),
+            response(503, **{"Retry-After": "Thu, 01 Jan 1970 00:00:00 GMT"}),
+            response(200),
+        ]
+        self.client.fetch(URL)
+        self.assertEqual(self.sleep.call_args_list, [call(0.25), call(0.5)])
+
     def test_transient_timeout(self):
         self.request.side_effect = [TimeoutError(), response(200)]
         self.assertIn("ok", self.client.fetch(URL)[0])

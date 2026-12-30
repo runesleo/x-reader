@@ -17,6 +17,8 @@ import asyncio
 import json
 from pathlib import Path
 
+from x_reader.result_json import encode_batch, encode_result
+
 try:
     import os as _os
     from dotenv import load_dotenv
@@ -73,7 +75,7 @@ def cmd_fetch(urls: list[str], json_output: bool = False, media_preview_seconds:
         if len(urls) == 1:
             item = await reader.read(urls[0])
             if json_output:
-                print(json.dumps(_payload_with_receipt(item, urls[0]), ensure_ascii=False, indent=2))
+                print(encode_result(_payload_with_receipt(item, urls[0])))
             else:
                 print(f"✅ [{item.source_type.value}] {item.title[:60]}")
                 print(f"   {item.url}")
@@ -88,14 +90,14 @@ def cmd_fetch(urls: list[str], json_output: bool = False, media_preview_seconds:
             rows = []
             failed = False
             for url, result in zip(urls, results):
-                if isinstance(result, Exception):
-                    rows.append(_read_error_payload(result, url))
+                try:
+                    if isinstance(result, BaseException):
+                        raise result
+                    rows.append(encode_result(_payload_with_receipt(result, url)))
+                except Exception as exc:
+                    rows.append(encode_result(_read_error_payload(exc, url)))
                     failed = True
-                elif isinstance(result, BaseException):
-                    raise result
-                else:
-                    rows.append(_payload_with_receipt(result, url))
-            print(json.dumps(rows, ensure_ascii=False, indent=2))
+            print(encode_batch(rows))
             if failed:
                 sys.exit(1)
         else:
@@ -116,7 +118,7 @@ def cmd_fetch(urls: list[str], json_output: bool = False, media_preview_seconds:
         if json_output:
             error = (_read_error_payload(e, urls[0]) if len(urls) == 1 else
                      {"ok": False, "error": str(e), "error_type": type(e).__name__})
-            print(json.dumps(error, ensure_ascii=False))
+            print(encode_result(error))
         else:
             print(f"❌ {e}")
         sys.exit(1)
@@ -278,11 +280,13 @@ Examples:
         cmd_list()
     elif cmd == "clear":
         cmd_clear()
-    elif cmd.startswith("http") or cmd.startswith("www.") or "." in cmd:
-        urls = [
-            arg for arg in args
-            if arg.startswith(("http", "www.")) or "." in arg
-        ]
+    elif cmd.startswith(("http://", "https://")) or "." in cmd:
+        for arg in args:
+            if arg.startswith("-"):
+                usage_error(f"Unknown option: {arg}")
+            if not arg.lower().startswith(("http://", "https://")) and "." not in arg:
+                usage_error("Expected a URL for every input")
+        urls = args
         if media_preview_seconds and len(urls) != 1:
             usage_error("--media-preview-seconds accepts exactly one URL")
         if _os.environ.get("X_READER_HOSTED") == "1":

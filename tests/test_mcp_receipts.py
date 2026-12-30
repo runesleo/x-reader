@@ -82,5 +82,14 @@ class McpReceiptTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(asyncio.CancelledError):
                 await self.server.read_url(self.url)
 
+    async def test_unserializable_payload_is_only_one_failed_row(self):
+        damaged = UnifiedContent(source_type=SourceType.MANUAL, source_name="site", title="Bad",
+                                 content="Text", url="https://example.org", extra={"value": object()})
+        with patch.object(self.server.reader, "read", AsyncMock(side_effect=[damaged, self.item])):
+            rows = json.loads(await self.server.read_batch([damaged.url, self.url]))
+        self.assertEqual(rows[0]["receipt"]["status"], "FAIL")
+        self.assertEqual(rows[0]["receipt"]["requested_url"], damaged.url)
+        self.assertEqual(rows[1]["content"], self.item.content)
+
     async def test_empty_batch_stays_empty(self):
         self.assertEqual(json.loads(await self.server.read_batch([])), [])

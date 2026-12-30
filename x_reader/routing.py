@@ -9,6 +9,7 @@ the reader that actually fetches it.
 from __future__ import annotations
 
 import os
+import re
 from contextlib import contextmanager
 from contextvars import ContextVar
 from urllib.parse import urlparse
@@ -45,6 +46,15 @@ def _routing_host(hostname: str) -> str:
         return _canonical_hostname(hostname)
     except ValueError:
         return hostname.lower()
+
+
+def with_http_scheme(url: str) -> str:
+    """Default bare domains to HTTPS without rewriting an explicit scheme as a host."""
+    if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", url):
+        if not url.lower().startswith(("http://", "https://")):
+            raise ValueError("Only HTTP(S) URLs are supported")
+        return url
+    return "https://" + url
 
 
 def detect_platform(url: str) -> str:

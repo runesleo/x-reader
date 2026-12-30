@@ -1,6 +1,8 @@
 """Bounded, pinned public HTML reads. Reuse a client across a batch."""
 from dataclasses import dataclass
+from datetime import timezone
 from email.message import Message
+from email.utils import parsedate_to_datetime
 import math
 from pathlib import Path
 from threading import Lock
@@ -13,12 +15,33 @@ from x_reader.fetchers import jina
 from x_reader.utils.url_validator import canonical_url
 
 
+MAX_RETRY_DELAY = 30
+
+
+def _retry_after(header):
+    value = (header or "").strip()
+    if not value:
+        return 0
+    if value.isascii() and value.isdigit():
+        # Very long delays overflow to infinity and exceed our wait budget.
+        return float(value)
+    try:
+        when = parsedate_to_datetime(value)
+        if when.tzinfo is None:  # obsolete asctime HTTP-date is also UTC
+            when = when.replace(tzinfo=timezone.utc)
+        return max(0, when.timestamp() - time.time())
+    except (ValueError, TypeError, OverflowError, OSError):
+        pass
+    return 0
+
+
 class CircuitOpen(RuntimeError):
     pass
 
 
 class HTTPStatusError(ValueError):
-    def __init__(self, status):
+    def __init__(self, status, retry_after=None):
+        self.retry_after = retry_after
         self.status = status
         super().__init__(f"HTTP status {status}")
 
@@ -49,7 +72,7 @@ def _request(url, timeout):
                 raise ValueError("Redirect without Location")
             return None, jina._next_hop(url, location)
         if not 200 <= status < 300:
-            raise HTTPStatusError(status)
+            raise HTTPStatusError(status, response.headers.get("Retry-After"))
         raw, mime = jina._read_bounded(response, deadline, {"text/html", "application/xhtml+xml"})
         headers = Message()
         headers["content-type"] = mime
@@ -65,7 +88,7 @@ class Fetcher:
     def __init__(self, timeout=15.0, retries=2, backoff=0.25, threshold=3, cooldown=30.0,
                  *, clock=time.monotonic, sleep=time.sleep):
         if not all(math.isfinite(v) for v in (timeout, backoff, cooldown)) or not (
-                0 < timeout <= 300 and 0 <= backoff <= 30 and 0 < cooldown <= 86400
+                0 < timeout <= 300 and 0 <= backoff <= MAX_RETRY_DELAY and 0 < cooldown <= 86400
                 and isinstance(retries, int) and 0 <= retries <= 8
                 and isinstance(threshold, int) and threshold >= 1):
             raise ValueError("Invalid timeout, retry or circuit breaker settings")
@@ -105,13 +128,16 @@ class Fetcher:
                     return _request(url, self.timeout)
                 except (HTTPStatusError, TimeoutError, TransportTimeout, ProtocolError,
                         ConnectionError) as exc:
-                    if isinstance(exc, HTTPStatusError) and not (
-                            exc.status == 429 or 500 <= exc.status <= 599):
-                        raise
-                    if probe or index == self.retries:
+                    requested = 0
+                    if isinstance(exc, HTTPStatusError):
+                        if exc.status != 429 and not 500 <= exc.status <= 599:
+                            raise
+                        requested = _retry_after(exc.retry_after)
+                    if probe or index == self.retries or requested > MAX_RETRY_DELAY:
                         failed = True
                         raise
-                    self.sleep(min(30, self.backoff * 2**index))
+                    delay = min(MAX_RETRY_DELAY, self.backoff * 2**index)
+                    self.sleep(max(requested, delay))
         finally:
             self._finish(host, state, probe, failed)
 
