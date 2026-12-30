@@ -96,3 +96,7 @@ On a Linux host without IP sockets, `python3 tests/run_offline.py` runs both sui
 - Hosted web beta: [xreader.leolabs.me/app](https://xreader.leolabs.me/app?utm_source=github_readme)
 - Updates & demos: [@runes_leo](https://x.com/runes_leo) · [Telegram channel](https://t.me/runesgangalpha) · [Telegram group](https://t.me/runesgang)
 - Custom agent workflows & commercial inquiries: `hello@leolabs.me` (WeChat: `LeolabsAI`)
+
+## Roadmap
+
+Check first use with empty input, an invalid link and a real public post. Trace results to the original and label missing material before extending cross-source citations.
