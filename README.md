@@ -69,7 +69,7 @@ doc = extract_html(html, final_url)
 print(doc["metadata"], doc["stats"]["markdown"])
 ```
 
-Each attempt has a timeout in seconds. HTTP 429, 5xx and transient transport failures retry after exponentially increasing delays capped at 30 seconds. Each of up to five redirects gets a fresh destination check. Three exhausted reads open that host’s circuit by default. After 30 seconds one probe can try again. State belongs to the client and ends when a CLI process exits.
+Each attempt has a timeout in seconds. HTTP 429, 5xx and transient transport failures retry after exponentially increasing delays capped at 30 seconds. A valid `Retry-After` in seconds or HTTP-date form sets a minimum wait. If it exceeds 30 seconds, the read fails with the HTTP status instead of retrying early. Each of up to five redirects gets a fresh destination check. Three exhausted reads open that host’s circuit by default. After 30 seconds one probe can try again. State belongs to the client and ends when a CLI process exits.
 
 ## MCP Server
 

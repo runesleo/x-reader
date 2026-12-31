@@ -16,7 +16,9 @@ from x_reader.schema import (
     from_xiaohongshu, from_youtube, from_rss, from_telegram, from_podcast,
 )
 from x_reader.fetchers.jina import fetch_via_jina
-from x_reader.routing import allowed_platforms, detect_platform, hosted_mode, is_local_only_enabled, read_policy
+from x_reader.routing import (
+    allowed_platforms, detect_platform, hosted_mode, is_local_only_enabled, read_policy, with_http_scheme,
+)
 from x_reader.utils.url_validator import canonical_url, validate_url
 
 
@@ -64,7 +66,7 @@ class UniversalReader:
 
     def _detect_platform(self, url: str) -> str:
         """Detect platform from URL (shared with the hosted surface)."""
-        return detect_platform(url)
+        return detect_platform(with_http_scheme(url))
 
     async def read(self, url: str, local_only: bool = False) -> UnifiedContent:
         """
@@ -72,10 +74,8 @@ class UniversalReader:
 
         The main entry point — give it a URL, get back structured content.
         """
-        if not url.startswith(("http://", "https://")):
-            url = f"https://{url}"
         # Route, check and fetch the hostname exactly as it will be connected to.
-        url = canonical_url(url)
+        url = canonical_url(with_http_scheme(url))
 
         # DNS validation is blocking; keep it off the event loop.
         await asyncio.to_thread(validate_url, url)
@@ -276,6 +276,8 @@ class UniversalReader:
         for url, result in zip(urls, results):
             if isinstance(result, Exception):
                 logger.error(f"Batch failed for {url}: {result}")
+            elif isinstance(result, BaseException):
+                raise result
             else:
                 contents.append(result)
 

@@ -140,6 +140,35 @@ class CliJsonOutputTest(unittest.TestCase):
         self.assertEqual(rows[1]["receipt"]["requested_url"], redirected)
         self.assertEqual(rows[1]["receipt"]["canonical_url"], self.item.url)
 
+    @patch("x_reader.cli.cmd_fetch")
+    def test_invalid_batch_arguments_are_not_silently_dropped(self, fetch):
+        for arg in ("--local-onyl", "bad-input"):
+            with self.subTest(arg=arg), patch.object(sys, "argv", ["x-reader", self.url, arg, "--json"]):
+                output = io.StringIO()
+                with redirect_stdout(output), self.assertRaises(SystemExit) as raised:
+                    main()
+                self.assertEqual(raised.exception.code, 2)
+                self.assertEqual(json.loads(output.getvalue())["error_type"], "UsageError")
+        fetch.assert_not_called()
+
+    @patch("x_reader.cli.UnifiedInbox")
+    @patch("x_reader.cli.UniversalReader")
+    def test_bad_item_serialization_does_not_discard_other_rows(self, reader_cls, _inbox_cls):
+        self.item.content = "中文\u2028second line"
+        other = "https://example.org/other"
+        damaged = UnifiedContent(source_type=SourceType.MANUAL, source_name="site",
+                                 title="Bad", content="Text", url=other, extra={"value": object()})
+        reader_cls.return_value.read = AsyncMock(side_effect=[damaged, self.item])
+        output = io.StringIO()
+        with redirect_stdout(output), self.assertRaises(SystemExit) as raised:
+            cmd_fetch([other, self.url], json_output=True)
+        self.assertEqual(raised.exception.code, 1)
+        rows = json.loads(output.getvalue())
+        self.assertIsInstance(rows, list)
+        self.assertEqual(rows[0]["receipt"]["requested_url"], other)
+        self.assertEqual(rows[0]["receipt"]["status"], "FAIL")
+        self.assertEqual(rows[1]["content"], self.item.content)
+
     def test_help_aliases_match_bare_command_even_without_dependencies(self):
         with patch("x_reader.cli._IMPORT_ERROR", ImportError("missing")):
             outputs = []

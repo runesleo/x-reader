@@ -13,6 +13,7 @@ from mcp.server.fastmcp import FastMCP
 
 from x_reader.evidence import build_receipt, failure_receipt
 from x_reader.reader import UniversalReader
+from x_reader.result_json import encode_batch, encode_result
 from x_reader.schema import UnifiedInbox
 
 load_dotenv()
@@ -29,24 +30,24 @@ mcp = FastMCP(
 reader = UniversalReader(inbox=UnifiedInbox())
 
 
-async def _read_result(url: str, local_only: bool = False) -> dict:
+async def _read_result(url: str, local_only: bool = False) -> str:
     """Keep the requested URL attached to the result, including failures."""
     try:
         content = await reader.read(url, local_only=local_only)
         payload = content.to_dict()
         payload["receipt"] = build_receipt(payload, requested_url=url)
-        return payload
+        return encode_result(payload)
     except Exception as exc:
         # A tool consumer needs a stable failure receipt, not internal exception
         # text which can contain credentials or private implementation details.
-        return {
+        return encode_result({
             "ok": False,
             "error": "Source read or evidence verification failed",
             "error_type": type(exc).__name__,
             "receipt": failure_receipt(
                 url, "source_fetch_failed", "x-reader could not produce a reliable source result",
             ),
-        }
+        })
 
 
 @mcp.tool()
@@ -56,7 +57,7 @@ async def read_url(url: str, local_only: bool = False) -> str:
     Set local_only to skip third-party readers and cloud transcription.
     """
 
-    return json.dumps(await _read_result(url, local_only), ensure_ascii=False, indent=2)
+    return await _read_result(url, local_only)
 
 
 @mcp.tool()
@@ -68,7 +69,7 @@ async def read_batch(urls: list[str], local_only: bool = False) -> str:
     """
 
     results = await asyncio.gather(*(_read_result(url, local_only) for url in urls))
-    return json.dumps(results, ensure_ascii=False, indent=2)
+    return encode_batch(results)
 
 
 @mcp.tool()

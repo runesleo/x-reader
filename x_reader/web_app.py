@@ -25,7 +25,9 @@ from typing import Any, Callable
 from urllib.parse import urlparse
 
 from x_reader.evidence import build_receipt, failure_receipt
-from x_reader.routing import ALLOWED_PLATFORMS_ENV, HOSTED_ENV, LOCAL_ONLY_ENV, detect_platform, host_matches
+from x_reader.routing import (
+    ALLOWED_PLATFORMS_ENV, HOSTED_ENV, LOCAL_ONLY_ENV, detect_platform, host_matches, with_http_scheme,
+)
 from x_reader.usage_metrics import prune_expired, record_response
 from x_reader.utils.proc import run_bounded
 
@@ -116,13 +118,15 @@ def normalize_input_url(raw_url: str) -> str:
     # shared receipt; real URLs percent-encode them.
     if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in url):
         raise HostedPolicyError("URL must not contain spaces or control characters")
-    if not url.startswith(("http://", "https://")):
-        url = "https://" + url
-
-    parsed = urlparse(url)
+    try:
+        url.encode("utf-8")
+        url = with_http_scheme(url)
+        parsed = urlparse(url)
+    except ValueError as exc:
+        raise HostedPolicyError("Only valid HTTP(S) URLs are supported") from exc
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise HostedPolicyError("Only absolute http(s) URLs are supported")
-    if parsed.username or parsed.password:
+    if parsed.username is not None:
         raise HostedPolicyError("Credential-bearing URLs are not supported")
     from x_reader.utils.url_validator import canonical_url
 
@@ -197,7 +201,7 @@ def _parse_cli_failure(
         payload = json.loads(proc.stdout)
         if isinstance(payload, dict) and payload.get("error"):
             error_type = "".join(ch for ch in str(payload.get("error_type") or "") if ch.isalnum())[:40]
-    except (json.JSONDecodeError, TypeError):
+    except (ValueError, TypeError, RecursionError):
         pass
     print(f"x-reader-evidence read_failed error_type={error_type or 'unknown'}", file=sys.stderr)
     reason = _FAILURE_REASONS.get(error_type, "source_fetch_failed")
@@ -245,7 +249,7 @@ def read_public_url(
 
     try:
         payload = json.loads(proc.stdout)
-    except json.JSONDecodeError:
+    except (ValueError, RecursionError):
         receipt = failure_receipt(
             url,
             "invalid_cli_output",
